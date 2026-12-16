@@ -195,8 +195,30 @@ function leaderboard(demo) {
     .slice(0, 20);
 }
 
+function scoreRoom(room) {
+  if (room.phase === 'question' && !room.scored) {
+    const question = QUESTIONS[room.theme][room.questionIndex];
+    for (const [userId, choice] of room.answers.entries()) {
+      const known = [...sessions.values()].find(s2 => s2.user.id === userId);
+      const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:') };
+      entry.answered = (entry.answered || 0) + 1;
+      if (choice === question.answer) {
+        entry.correct = (entry.correct || 0) + 1;
+        entry.points = (entry.points || 0) + 100;
+      }
+      entry.lastSeen = new Date().toISOString();
+      store.users[userId] = entry;
+    }
+    room.scored = true;
+    saveStore();
+  }
+  room.phase = 'revealed';
+  room.deadline = null;
+}
+
 function stateFor(req) {
   const room = req.room;
+  if (room.phase === 'question' && room.deadline && Date.now() > room.deadline + 3000) scoreRoom(room);
   const question = QUESTIONS[room.theme][room.questionIndex] || null;
   const answerCounts = [0, 0, 0, 0];
   for (const choice of room.answers.values()) answerCounts[choice]++;
@@ -338,24 +360,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     room.scored = false;
     room.deadline = Date.now() + 20000;
   } else if (action === 'reveal') {
-    if (room.phase === 'question' && !room.scored) {
-      const question = QUESTIONS[room.theme][room.questionIndex];
-      for (const [userId, choice] of room.answers.entries()) {
-        const known = [...sessions.values()].find(s2 => s2.user.id === userId);
-        const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:') };
-        entry.answered = (entry.answered || 0) + 1;
-        if (choice === question.answer) {
-          entry.correct = (entry.correct || 0) + 1;
-          entry.points = (entry.points || 0) + 100;
-        }
-        entry.lastSeen = new Date().toISOString();
-        store.users[userId] = entry;
-      }
-      room.scored = true;
-      saveStore();
-    }
-    room.phase = 'revealed';
-    room.deadline = null;
+    scoreRoom(room);
   } else if (action === 'nextQuestion') {
     if (room.questionIndex < QUESTIONS[room.theme].length - 1) room.questionIndex++;
     else room.questionIndex = 0;
