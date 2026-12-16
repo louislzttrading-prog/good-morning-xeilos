@@ -53,6 +53,8 @@ async function connectDiscord() {
 }
 
 async function connectDemo(name, host) {
+  sessionStorage.setItem('gmx-demo-name', name);
+  sessionStorage.setItem('gmx-demo-host', host ? '1' : '0');
   const roomId = params.get('room') || 'demo';
   const session = await api('/api/auth/demo', {
     method: 'POST',
@@ -155,7 +157,10 @@ function render() {
       try {
         state = await api('/api/answer', { method: 'POST', body: JSON.stringify({ choice: index }) });
         render();
-      } catch (error) { $('#quizStatus').textContent = error.message; }
+      } catch (error) {
+        if (/Session expirée|401/.test(error.message)) reconnect();
+        else $('#quizStatus').textContent = error.message;
+      }
     };
     $('#choices').append(button);
   });
@@ -181,12 +186,36 @@ function updateTimer() {
   timer.textContent = remaining;
 }
 
+let reconnecting = false;
+async function reconnect() {
+  if (reconnecting) return;
+  reconnecting = true;
+  try {
+    token = '';
+    sessionStorage.removeItem('gmx-token');
+    if (inDiscord) {
+      await connectDiscord();
+    } else {
+      const name = sessionStorage.getItem('gmx-demo-name');
+      if (!name) return;
+      await connectDemo(name, sessionStorage.getItem('gmx-demo-host') === '1');
+    }
+    state = await api('/api/state');
+    render();
+  } catch (error) {
+    $('#quizStatus').textContent = 'Reconnexion en cours… si ça dure, ferme puis relance l’activité.';
+  } finally {
+    reconnecting = false;
+  }
+}
+
 async function refresh() {
   if (!token) return;
   try {
     state = await api('/api/state');
     render();
   } catch (error) {
+    if (/Session expirée|401/.test(error.message)) { reconnect(); return; }
     $('#quizStatus').textContent = error.message;
   }
 }
@@ -196,6 +225,7 @@ async function hostAction(action, extra = {}) {
     state = await api('/api/host/action', { method: 'POST', body: JSON.stringify({ action, ...extra }) });
     render();
   } catch (error) {
+    if (/Session expirée|401/.test(error.message)) { reconnect(); return; }
     $('#quizStatus').textContent = error.message;
   }
 }
