@@ -60,6 +60,59 @@ const QUESTIONS = {
 
 const POLL_CATEGORIES = ['Très bonne', 'Positive', 'Neutre / pas de trade', 'Négative', 'Journée difficile'];
 
+// Annonces économiques du jour (Forex Factory, flux hebdomadaire public).
+// On ne garde que l'orange (Medium) et le rouge (High), heures de Paris.
+const CALENDAR_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
+const CALENDAR_CURRENCIES = new Set(['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'CHF']);
+let calendarCache = { fetchedAt: 0, events: [], error: null };
+
+function parisDay(date) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+function parisTime(date) {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(date).replace(':', 'h');
+}
+function themeForEvent(title) {
+  const t = title.toLowerCase();
+  if (/(cpi|inflation|ppi|pce)/.test(t)) return 'inflation';
+  if (/(non-farm|payroll|employment|earnings|adp|jolts)/.test(t)) return 'emploi';
+  if (/(pmi|manufacturing index|services index)/.test(t)) return 'pmi';
+  if (/(rate|fomc|ecb|boe|boj|federal funds|lagarde|powell|monetary|press conference)/.test(t)) return 'banque';
+  if (/unemployment|jobless|claimant/.test(t)) return 'chomage';
+  return 'calme';
+}
+async function refreshCalendar(force = false) {
+  if (!force && Date.now() - calendarCache.fetchedAt < 6 * 3600 * 1000) return calendarCache;
+  try {
+    const res = await fetch(CALENDAR_URL, { headers: { 'User-Agent': 'GoodMorningXeilos/1.0' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    const today = parisDay(new Date());
+    const events = raw
+      .filter(e => ['High', 'Medium'].includes(e.impact) && CALENDAR_CURRENCIES.has(e.country))
+      .map(e => ({ ...e, when: new Date(e.date) }))
+      .filter(e => !Number.isNaN(e.when) && parisDay(e.when) === today)
+      .sort((a, b) => a.when - b.when)
+      .map(e => ({
+        time: parisTime(e.when),
+        currency: e.country,
+        title: e.title,
+        impact: e.impact === 'High' ? 'rouge' : 'orange',
+        forecast: e.forecast || '',
+        previous: e.previous || '',
+        theme: themeForEvent(e.title)
+      }));
+    calendarCache = { fetchedAt: Date.now(), events, error: null };
+  } catch (error) {
+    console.error('Calendrier économique indisponible', error.message);
+    calendarCache = { ...calendarCache, fetchedAt: Date.now(), error: 'Calendrier indisponible pour le moment.' };
+  }
+  return calendarCache;
+}
+refreshCalendar();
+setInterval(() => refreshCalendar(), 6 * 3600 * 1000).unref?.();
+
+
 let store = { users: {}, polls: {} };
 try {
   store = { ...store, ...JSON.parse(await fs.readFile(SCORES_FILE, 'utf8')) };
@@ -113,7 +166,7 @@ function createSession(user, roomId, wantsHost) {
 
   const token = crypto.randomBytes(32).toString('hex');
   sessions.set(token, { user, roomId: room.id, role, lastSeen: Date.now() });
-  if (!store.users[user.id]) store.users[user.id] = { name: user.name, points: 0, answered: 0, correct: 0, lastSeen: new Date().toISOString() };
+  if (!store.users[user.id]) store.users[user.id] = { name: user.name, points: 0, answered: 0, correct: 0, demo: String(user.id).startsWith('demo:'), lastSeen: new Date().toISOString() };
   store.users[user.id].name = user.name;
   store.users[user.id].lastSeen = new Date().toISOString();
   saveStore();
@@ -134,8 +187,9 @@ function hostOnly(req, res, next) {
   next();
 }
 
-function leaderboard() {
+function leaderboard(demo) {
   return Object.entries(store.users)
+    .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === Boolean(demo))
     .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, answered: u.answered || 0, correct: u.correct || 0 }))
     .sort((a, b) => b.points - a.points || b.correct - a.correct || a.name.localeCompare(b.name))
     .slice(0, 20);
@@ -181,7 +235,7 @@ function stateFor(req) {
       myVote: room.pollVotes.has(req.session.user.id) ? room.pollVotes.get(req.session.user.id) : null
     },
     participants: uniqueParticipants,
-    leaderboard: leaderboard()
+    leaderboard: leaderboard(String(req.session.user.id).startsWith('demo:')), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
   };
 }
 
@@ -287,7 +341,8 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     if (room.phase === 'question' && !room.scored) {
       const question = QUESTIONS[room.theme][room.questionIndex];
       for (const [userId, choice] of room.answers.entries()) {
-        const entry = store.users[userId] || { name: userId, points: 0, answered: 0, correct: 0 };
+        const known = [...sessions.values()].find(s2 => s2.user.id === userId);
+        const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:') };
         entry.answered = (entry.answered || 0) + 1;
         if (choice === question.answer) {
           entry.correct = (entry.correct || 0) + 1;
@@ -317,8 +372,22 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
   } else if (action === 'resetPoll') {
     room.pollVotes.clear();
   } else if (action === 'resetScores') {
-    store.users = {};
+    const demo = String(req.session.user.id).startsWith('demo:');
+    for (const [id, u] of Object.entries(store.users)) {
+      if (Boolean(u.demo ?? String(id).startsWith('demo:')) === demo) delete store.users[id];
+    }
     saveStore();
+  } else if (action === 'deleteUser') {
+    delete store.users[String(req.body?.userId || '')];
+    saveStore();
+  } else if (action === 'refreshCalendar') {
+    refreshCalendar(true);
+  } else if (action === 'pickEvent') {
+    const ev = calendarCache.events[Number(req.body?.index)];
+    if (ev) {
+      room.announcement = `${ev.title} (${ev.currency}) à ${ev.time}${ev.forecast ? ` · attendu ${ev.forecast}` : ''}${ev.previous ? ` · précédent ${ev.previous}` : ''}`.slice(0, 140);
+      if (QUESTIONS[ev.theme]) { room.theme = ev.theme; room.questionIndex = 0; room.phase = 'idle'; room.answers.clear(); room.deadline = null; room.scored = false; }
+    }
   } else {
     return res.status(400).json({ error: 'Action inconnue.' });
   }
