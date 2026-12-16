@@ -22,39 +22,85 @@ const THEMES = {
   banque: { label: 'Banque centrale', icon: '🏛️' },
   pmi: { label: 'PMI', icon: '🏭' },
   chomage: { label: 'Chômage', icon: '📋' },
+  devises: { label: 'Devises', icon: '💱' },
+  indices: { label: 'Indices', icon: '📊' },
+  risque: { label: 'Gestion du risque', icon: '🛡️' },
   calme: { label: 'Journée calme', icon: '☕' }
 };
 
+
 const QUESTIONS = {
   inflation: [
-    { q: 'Une inflation plus forte que prévu peut pousser une banque centrale à…', choices: ['Rester prudente sur les baisses de taux', 'Baisser ses taux immédiatement', 'Arrêter de publier ses décisions', 'Fixer le prix des actions'], answer: 0, explain: 'Une inflation élevée rend généralement les baisses de taux plus délicates. Le marché regarde ensuite les prochaines données et le discours officiel.' },
-    { q: 'Que signifie « inflation core » ?', choices: ['Inflation hors alimentation et énergie', 'Inflation uniquement alimentaire', 'Inflation du mois précédent', 'Inflation des salaires uniquement'], answer: 0, explain: 'Le core retire souvent alimentation et énergie, plus volatiles, pour mieux lire la tendance de fond.' },
-    { q: 'Avant une annonce d’inflation, le réflexe le plus sain est de…', choices: ['Vérifier son plan et son risque', 'Augmenter la taille au hasard', 'Ignorer l’horaire', 'Suivre le premier avis du chat'], answer: 0, explain: 'On prépare l’horaire, les scénarios et le risque avant la publication. Aucune direction n’est garantie.' }
+    { q: 'Une inflation plus forte que prévu peut pousser une banque centrale à…', choices: ['Rester prudente sur les baisses de taux', 'Baisser ses taux immédiatement', 'Arrêter de publier ses décisions', 'Fixer le prix des actions'], answer: 0, explain: 'Une inflation élevée rend les baisses de taux plus délicates. Le marché regarde ensuite les prochaines données et le discours officiel.' },
+    { q: 'Que signifie « inflation core » (sous-jacente) ?', choices: ['Inflation uniquement alimentaire', 'Inflation hors alimentation et énergie', 'Inflation du mois précédent', 'Inflation des salaires uniquement'], answer: 1, explain: 'Le core retire alimentation et énergie, plus volatiles, pour mieux lire la tendance de fond.' },
+    { q: 'Avant une annonce d’inflation, le réflexe le plus sain est de…', choices: ['Augmenter la taille au hasard', 'Ignorer l’horaire', 'Vérifier son plan et son risque', 'Suivre le premier avis du chat'], answer: 2, explain: 'On prépare l’horaire, les scénarios et le risque avant la publication. Aucune direction n’est garantie.' },
+    { q: 'CPI, en français, c’est…', choices: ['Le produit intérieur brut', 'Les ventes au détail', 'Le chômage', 'L’indice des prix à la consommation'], answer: 3, explain: 'CPI = Consumer Price Index : l’évolution des prix payés par les consommateurs.' },
+    { q: 'Une inflation qui ralentit plusieurs mois de suite peut ouvrir la porte à…', choices: ['Des baisses de taux', 'Des hausses de taux automatiques', 'La fermeture des marchés', 'Un euro fixe'], answer: 0, explain: 'Si l’inflation reflue durablement, la banque centrale a plus de marge pour assouplir sa politique.' },
+    { q: 'Le chiffre qui fait bouger le marché, c’est surtout…', choices: ['Le chiffre du mois dernier', 'L’écart entre le réel et l’attendu', 'La couleur du graphique', 'Le jour de la semaine'], answer: 1, explain: 'Le marché a déjà intégré l’attendu : c’est la surprise, en plus ou en moins, qui provoque la réaction.' }
   ],
   emploi: [
-    { q: 'Le rapport emploi US le plus suivi s’appelle souvent…', choices: ['NFP', 'PMI', 'CPI', 'PIB'], answer: 0, explain: 'NFP signifie Non-Farm Payrolls : créations d’emplois hors agriculture.' },
-    { q: 'Un NFP très supérieur aux attentes peut d’abord faire réagir…', choices: ['Le dollar et les taux', 'Uniquement la météo', 'Les horaires de Bourse', 'Le prix du café'], answer: 0, explain: 'Emploi, salaires et chômage peuvent modifier les anticipations de taux, donc le dollar et les indices.' },
-    { q: 'Pourquoi le taux de chômage compte-t-il autant que les créations d’emplois ?', choices: ['Il donne une autre lecture du marché du travail', 'Il remplace toutes les autres données', 'Il indique le sens garanti du marché', 'Il ne concerne que les entreprises cotées'], answer: 0, explain: 'Les composantes peuvent raconter des histoires différentes : il faut lire l’ensemble, pas un seul chiffre.' }
+    { q: 'Le rapport emploi US le plus suivi s’appelle souvent…', choices: ['PMI', 'CPI', 'NFP', 'PIB'], answer: 2, explain: 'NFP = Non-Farm Payrolls : les créations d’emplois hors agriculture aux États-Unis.' },
+    { q: 'Un NFP très supérieur aux attentes peut d’abord faire réagir…', choices: ['Uniquement la météo', 'Les horaires de Bourse', 'Le prix du café', 'Le dollar et les taux'], answer: 3, explain: 'Emploi, salaires et chômage modifient les anticipations de taux, donc le dollar et les indices.' },
+    { q: 'Pourquoi le taux de chômage compte-t-il autant que les créations d’emplois ?', choices: ['Il donne une autre lecture du marché du travail', 'Il remplace toutes les autres données', 'Il indique le sens garanti du marché', 'Il ne concerne que les entreprises cotées'], answer: 0, explain: 'Les composantes peuvent raconter des histoires différentes : on lit l’ensemble, pas un seul chiffre.' },
+    { q: 'Le NFP est publié en général…', choices: ['Tous les lundis', 'Le premier vendredi du mois', 'Une fois par an', 'Le dimanche soir'], answer: 1, explain: 'En général le premier vendredi du mois, à 14h30 heure de Paris.' },
+    { q: 'Des salaires qui augmentent plus vite que prévu peuvent inquiéter car…', choices: ['Ils font baisser les prix', 'Ils n’ont aucun lien avec l’inflation', 'Ils peuvent nourrir l’inflation', 'Ils ferment les banques'], answer: 2, explain: 'Des salaires en forte hausse peuvent entretenir la pression sur les prix.' },
+    { q: 'Les révisions des mois précédents dans le rapport emploi servent à…', choices: ['Décorer le rapport', 'Prédire le prochain NFP', 'Choisir la taille de position', 'Corriger l’image des mois passés'], answer: 3, explain: 'Le marché lit aussi les révisions : un bon chiffre avec de grosses révisions à la baisse raconte une autre histoire.' }
   ],
   banque: [
     { q: 'Lors d’une décision de banque centrale, le marché écoute surtout…', choices: ['Le taux et le ton du discours', 'La couleur du pupitre', 'Le nombre de journalistes', 'Uniquement le titre de l’article'], answer: 0, explain: 'La décision compte, mais les indications sur la suite comptent souvent autant.' },
-    { q: 'Un ton « hawkish » signifie plutôt…', choices: ['Priorité à la lutte contre l’inflation', 'Envie de baisser vite les taux', 'Aucun avis sur l’économie', 'Fermeture des marchés'], answer: 0, explain: 'Hawkish = plutôt restrictif. Dovish = plutôt accommodant.' },
-    { q: 'Si la décision est exactement celle attendue, le marché peut quand même bouger à cause…', choices: ['Des prévisions et de la conférence', 'Du calendrier des vacances', 'Du nom de la salle', 'De rien, jamais'], answer: 0, explain: 'Les prévisions, le vote et les réponses aux questions peuvent changer les anticipations.' }
+    { q: 'Un ton « hawkish » signifie plutôt…', choices: ['Envie de baisser vite les taux', 'Priorité à la lutte contre l’inflation', 'Aucun avis sur l’économie', 'Fermeture des marchés'], answer: 1, explain: 'Hawkish = plutôt restrictif. Dovish = plutôt accommodant.' },
+    { q: 'Si la décision est exactement celle attendue, le marché peut quand même bouger à cause…', choices: ['Du calendrier des vacances', 'Du nom de la salle', 'Des prévisions et de la conférence', 'De rien, jamais'], answer: 2, explain: 'Les prévisions, le vote et les réponses aux questions peuvent changer les anticipations.' },
+    { q: 'La BCE décide des taux pour…', choices: ['Les États-Unis', 'Le Royaume-Uni', 'Le Japon', 'La zone euro'], answer: 3, explain: 'BCE = Banque centrale européenne, pour les pays de la zone euro. Sa présidente tient une conférence après la décision.' },
+    { q: 'La Fed, c’est la banque centrale…', choices: ['Des États-Unis', 'De la France', 'Du Canada', 'De la Suisse'], answer: 0, explain: 'La Réserve fédérale américaine, présidée par Jerome Powell. Ses décisions sont le FOMC.' },
+    { q: 'Baisser les taux directeurs, en général, ça vise à…', choices: ['Freiner l’économie', 'Soutenir l’activité et le crédit', 'Faire monter l’inflation exprès', 'Fermer les banques le vendredi'], answer: 1, explain: 'Des taux plus bas rendent le crédit moins cher et soutiennent l’activité.' }
   ],
   pmi: [
-    { q: 'Un PMI au-dessus de 50 indique généralement…', choices: ['Une expansion de l’activité', 'Une contraction certaine', 'Une inflation à zéro', 'Une hausse garantie des indices'], answer: 0, explain: 'Au-dessus de 50 : expansion dans l’enquête. En dessous : contraction. Ce n’est pas une garantie de direction.' },
-    { q: 'PMI manufacturier et PMI des services mesurent…', choices: ['Deux secteurs différents', 'La même chose deux fois', 'Uniquement les exportations', 'Les taux d’intérêt'], answer: 0, explain: 'Usines d’un côté, services de l’autre : les deux lectures peuvent diverger.' },
-    { q: 'Un PMI « flash » est…', choices: ['Une estimation préliminaire', 'Le chiffre définitif', 'Un sondage du chat', 'Une décision de taux'], answer: 0, explain: 'Le flash arrive plus tôt, puis il peut être révisé lors de la publication finale.' }
+    { q: 'Un PMI au-dessus de 50 indique généralement…', choices: ['Une contraction certaine', 'Une inflation à zéro', 'Une expansion de l’activité', 'Une hausse garantie des indices'], answer: 2, explain: 'Au-dessus de 50, plus d’entreprises disent que l’activité progresse. C’est un sondage, pas une mesure comptable.' },
+    { q: 'PMI manufacturier et PMI des services mesurent…', choices: ['La même chose deux fois', 'Uniquement les exportations', 'Les taux d’intérêt', 'Deux secteurs différents'], answer: 3, explain: 'Usines d’un côté, services de l’autre : les deux lectures peuvent diverger.' },
+    { q: 'Un PMI « flash » est…', choices: ['Une estimation préliminaire', 'Le chiffre définitif', 'Un sondage du chat', 'Une décision de taux'], answer: 0, explain: 'Le flash arrive plus tôt, puis il peut être révisé lors de la publication finale.' },
+    { q: 'Le PMI est construit à partir…', choices: ['Des relevés bancaires', 'D’un sondage auprès des entreprises', 'Du prix de l’or', 'Des votes des traders'], answer: 1, explain: 'On demande aux directeurs d’achat si commandes, production et embauches montent, stagnent ou baissent.' },
+    { q: 'Un PMI à 48, ça veut dire…', choices: ['Expansion forte', 'Stagnation parfaite', 'Contraction de l’activité', 'Inflation à 48 %'], answer: 2, explain: 'En dessous de 50, plus d’entreprises déclarent un recul : l’activité se contracte dans l’enquête.' },
+    { q: 'Pourquoi le PMI intéresse-t-il le marché ?', choices: ['Il donne le sens garanti', 'Il remplace le PIB', 'Il fixe les taux', 'Il donne le pouls de l’économie en avance'], answer: 3, explain: 'C’est un indicateur avancé : il arrive avant les chiffres officiels d’activité.' }
   ],
   chomage: [
-    { q: 'Les inscriptions hebdomadaires au chômage aux États-Unis donnent une idée…', choices: ['Des nouvelles demandes d’allocations', 'Du PIB annuel', 'Des stocks de pétrole', 'Des ventes au détail'], answer: 0, explain: 'C’est un indicateur hebdomadaire du marché du travail, parfois volatil d’une semaine à l’autre.' },
-    { q: 'Une moyenne sur quatre semaines sert surtout à…', choices: ['Lisser les variations hebdomadaires', 'Cacher les mauvais chiffres', 'Prédire le prochain taux', 'Remplacer le NFP'], answer: 0, explain: 'La moyenne mobile aide à distinguer une tendance d’un bruit ponctuel.' },
-    { q: 'Face à un chiffre de chômage surprenant, il vaut mieux…', choices: ['Le croiser avec les autres données emploi', 'Conclure en une seconde', 'Oublier son plan', 'Changer de style immédiatement'], answer: 0, explain: 'Un seul indicateur ne suffit pas : contexte, révisions et autres données comptent.' }
+    { q: 'Les inscriptions hebdomadaires au chômage aux États-Unis donnent une idée…', choices: ['Des nouvelles demandes d’allocations', 'Du PIB annuel', 'Des stocks de pétrole', 'Des ventes au détail'], answer: 0, explain: 'Un indicateur hebdomadaire du marché du travail, parfois volatil d’une semaine à l’autre.' },
+    { q: 'Une moyenne sur quatre semaines sert surtout à…', choices: ['Cacher les mauvais chiffres', 'Lisser les variations hebdomadaires', 'Prédire le prochain taux', 'Remplacer le NFP'], answer: 1, explain: 'La moyenne mobile aide à distinguer une tendance d’un bruit ponctuel.' },
+    { q: 'Face à un chiffre de chômage surprenant, il vaut mieux…', choices: ['Conclure en une seconde', 'Oublier son plan', 'Le croiser avec les autres données emploi', 'Changer de style immédiatement'], answer: 2, explain: 'Un seul indicateur ne suffit pas : contexte, révisions et autres données comptent.' },
+    { q: 'Les « jobless claims » US sortent en général…', choices: ['Le lundi à 8h', 'Le vendredi à 14h30', 'Une fois par mois', 'Le jeudi à 14h30, heure de Paris'], answer: 3, explain: 'Chaque jeudi à 14h30 heure de Paris, en même temps que d’autres chiffres US.' },
+    { q: 'Des inscriptions au chômage en forte hausse peuvent signaler…', choices: ['Un marché du travail qui se dégrade', 'Une économie en surchauffe', 'Une baisse des prix garantie', 'Rien du tout'], answer: 0, explain: 'Plus de nouvelles demandes d’allocations, c’est souvent un signe de ralentissement de l’emploi.' },
+    { q: 'Le taux de chômage se calcule par rapport à…', choices: ['La population totale', 'La population active', 'Les entreprises cotées', 'Les retraités'], answer: 1, explain: 'Chômeurs rapportés à la population active : ceux qui travaillent ou cherchent un emploi.' }
+  ],
+  devises: [
+    { q: 'EUR/USD qui monte, ça veut dire…', choices: ['Le dollar se renforce face à l’euro', 'L’euro et le dollar valent pareil', 'L’euro se renforce face au dollar', 'Les taux baissent'], answer: 2, explain: 'La première devise de la paire est celle qu’on « achète » : EUR/USD monte, l’euro gagne du terrain.' },
+    { q: 'GBP/USD, on l’appelle aussi…', choices: ['Le loonie', 'Le kiwi', 'Le yen', 'Le cable'], answer: 3, explain: '« Cable » est le surnom historique de la livre sterling face au dollar.' },
+    { q: 'USD/JPY qui monte signifie…', choices: ['Le dollar se renforce face au yen', 'Le yen se renforce', 'Le Japon exporte moins', 'Les taux japonais montent'], answer: 0, explain: 'Ici le dollar est la première devise : la paire monte, le dollar gagne face au yen.' },
+    { q: 'Le dollar canadien est souvent sensible…', choices: ['À la météo en Europe', 'Au prix du pétrole', 'Au prix du blé uniquement', 'Aux vacances scolaires'], answer: 1, explain: 'Le Canada exporte beaucoup d’énergie : le pétrole influence souvent le dollar canadien.' },
+    { q: 'Un « pip » sur EUR/USD, c’est en général…', choices: ['1 % du prix', 'Un point d’indice', '0,0001 de variation', 'Le spread'], answer: 2, explain: 'La quatrième décimale : de 1,0850 à 1,0851, c’est un pip.' },
+    { q: 'Le spread, c’est…', choices: ['Le bénéfice garanti', 'La marge du courtier en pourcentage', 'Le taux directeur', 'L’écart entre prix d’achat et prix de vente'], answer: 3, explain: 'C’est le coût d’entrée immédiat : il s’élargit souvent autour des grosses annonces.' }
+  ],
+  indices: [
+    { q: 'Le Nasdaq 100 regroupe surtout…', choices: ['Des valeurs technologiques américaines', 'Des banques européennes', 'Des matières premières', 'Des devises asiatiques'], answer: 0, explain: 'Les 100 plus grandes valeurs non financières du Nasdaq, très tech.' },
+    { q: 'Le Dow Jones compte…', choices: ['500 entreprises', '30 grandes entreprises américaines', '100 entreprises tech', 'Toutes les entreprises US'], answer: 1, explain: '30 valeurs emblématiques, pondérées par le prix de l’action.' },
+    { q: 'Le S&P 500 suit…', choices: ['Les 500 plus petites entreprises', 'Uniquement la tech', '500 grandes entreprises américaines', 'Les taux obligataires'], answer: 2, explain: 'Le baromètre le plus large du marché actions américain.' },
+    { q: 'Le DAX, c’est l’indice de…', choices: ['La France', 'L’Espagne', 'L’Italie', 'L’Allemagne'], answer: 3, explain: 'Les grandes valeurs de la Bourse de Francfort.' },
+    { q: 'Quand les taux montent fort, les indices tech ont souvent tendance à…', choices: ['Souffrir, car leurs profits futurs valent moins aujourd’hui', 'Monter automatiquement', 'Ne pas bouger', 'Fermer plus tôt'], answer: 0, explain: 'Des taux élevés pèsent sur la valorisation des entreprises de croissance.' },
+    { q: 'La séance US ouvre, heure de Paris, en général à…', choices: ['8h00', '15h30', '9h00', '22h00'], answer: 1, explain: '15h30 heure de Paris la plupart de l’année, avec des décalages lors des changements d’heure.' }
+  ],
+  risque: [
+    { q: 'Le stop loss sert d’abord à…', choices: ['Garantir un gain', 'Faire plaisir au courtier', 'Limiter la perte si le scénario est invalidé', 'Éviter de regarder le graphique'], answer: 2, explain: 'On définit à l’avance la perte maximale acceptée sur l’idée.' },
+    { q: 'Risquer 1 % du capital par trade, sur 10 000 €, ça fait…', choices: ['1 000 €', '10 €', '500 €', '100 €'], answer: 3, explain: '1 % de 10 000, c’est 100. La taille de position découle de cette perte acceptée et de la distance du stop.' },
+    { q: 'Le ratio risque/rendement 1:2 signifie…', choices: ['Viser 2 pour 1 risqué', 'Risquer 2 pour viser 1', 'Deux trades par jour', 'Un levier de 2'], answer: 0, explain: 'On risque une unité pour en viser deux : même avec moins d’un trade gagnant sur deux, on peut rester positif.' },
+    { q: 'Après trois pertes de suite, le réflexe le plus sain est souvent…', choices: ['Doubler la taille pour se refaire', 'Faire une pause et relire son plan', 'Changer de stratégie sur-le-champ', 'Trader plus vite'], answer: 1, explain: 'La revanche est l’ennemie du capital : pause, journal, puis on repart propre.' },
+    { q: 'Le levier, ça change quoi ?', choices: ['Le sens du marché', 'Le spread', 'La taille d’exposition, donc gains et pertes potentiels', 'L’horaire des annonces'], answer: 2, explain: 'Le levier amplifie l’exposition : il se pilote avec la taille de position et le stop.' },
+    { q: 'Un journal de trading bien tenu permet surtout de…', choices: ['Prédire demain', 'Copier les autres', 'Éviter les pertes', 'Voir ses erreurs récurrentes avec des faits'], answer: 3, explain: 'Contexte, exécution, état d’esprit : on progresse sur ce qu’on mesure.' }
   ],
   calme: [
     { q: 'Un jour sans grosse annonce, le premier travail du matin est de…', choices: ['Relire son plan et ses niveaux', 'Forcer un trade pour s’occuper', 'Ignorer le calendrier', 'Copier le voisin'], answer: 0, explain: 'Journée calme ne veut pas dire journée sans préparation.' },
-    { q: 'Le journal de trading sert notamment à…', choices: ['Repérer ses habitudes et ses erreurs récurrentes', 'Garantir le prochain gain', 'Remplacer la gestion du risque', 'Éviter toute relecture'], answer: 0, explain: 'Noter contexte, exécution et état d’esprit aide à progresser avec des faits.' },
-    { q: 'La phrase la plus juste avant l’ouverture ?', choices: ['Je sais ce que je cherche, sinon j’attends', 'Je dois trader coûte que coûte', 'Le marché me doit un mouvement', 'Plus c’est gros, mieux c’est'], answer: 0, explain: 'Attendre une configuration claire fait partie du travail, quel que soit le style.' }
+    { q: 'Le journal de trading sert notamment à…', choices: ['Garantir le prochain gain', 'Repérer ses habitudes et ses erreurs récurrentes', 'Remplacer la gestion du risque', 'Éviter toute relecture'], answer: 1, explain: 'Noter contexte, exécution et état d’esprit aide à progresser avec des faits.' },
+    { q: 'La phrase la plus juste avant l’ouverture ?', choices: ['Je dois trader coûte que coûte', 'Le marché me doit un mouvement', 'Je sais ce que je cherche, sinon j’attends', 'Plus c’est gros, mieux c’est'], answer: 2, explain: 'Attendre une configuration claire fait partie du travail, quel que soit le style.' },
+    { q: 'Un marché en « range », c’est…', choices: ['Une tendance forte', 'Un marché fermé', 'Un krach', 'Un prix qui oscille entre un haut et un bas'], answer: 3, explain: 'Le prix rebondit entre support et résistance sans direction claire.' },
+    { q: 'La session de Londres ouvre, heure de Paris, vers…', choices: ['9h00', '15h30', '2h00', '18h00'], answer: 0, explain: 'La liquidité européenne arrive vers 9h, après l’ouverture des Bourses.' },
+    { q: 'Le week-end, le marché des devises est…', choices: ['Ouvert comme en semaine', 'Fermé, il rouvre le dimanche soir', 'Réservé aux banques', 'En pause de 12h à 14h'], answer: 1, explain: 'Le forex ferme le vendredi soir et rouvre le dimanche soir, heure de Paris.' }
   ]
 };
 
@@ -72,6 +118,63 @@ function parisDay(date) {
 function parisTime(date) {
   return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(date).replace(':', 'h');
 }
+const EVENT_FR = [
+  [/mpc official bank rate votes/i, 'Vote des membres BoE'],
+  [/official bank rate/i, 'Taux directeur BoE'],
+  [/monetary policy summary/i, 'Résumé de politique monétaire BoE'],
+  [/main refinancing rate/i, 'Taux directeur BCE'],
+  [/monetary policy statement/i, 'Déclaration de politique monétaire'],
+  [/ecb press conference/i, 'Conférence de presse BCE'],
+  [/federal funds rate/i, 'Taux directeur Fed'],
+  [/fomc statement/i, 'Déclaration du FOMC'],
+  [/fomc press conference/i, 'Conférence de presse Fed'],
+  [/non-farm employment change/i, 'Créations d’emplois US (NFP)'],
+  [/unemployment rate/i, 'Taux de chômage'],
+  [/average hourly earnings/i, 'Salaires horaires moyens'],
+  [/unemployment claims/i, 'Inscriptions au chômage US'],
+  [/core cpi/i, 'Inflation sous-jacente (core CPI)'],
+  [/\bcpi\b/i, 'Inflation (CPI)'],
+  [/core ppi/i, 'Prix à la production sous-jacents'],
+  [/\bppi\b/i, 'Prix à la production (PPI)'],
+  [/retail sales/i, 'Ventes au détail'],
+  [/flash manufacturing pmi/i, 'PMI manufacturier flash'],
+  [/flash services pmi/i, 'PMI des services flash'],
+  [/manufacturing pmi/i, 'PMI manufacturier'],
+  [/services pmi/i, 'PMI des services'],
+  [/philly fed manufacturing index/i, 'Indice manufacturier de Philadelphie'],
+  [/ism manufacturing/i, 'ISM manufacturier'],
+  [/ism services/i, 'ISM des services'],
+  [/\bgdp\b/i, 'PIB'],
+  [/trade balance/i, 'Balance commerciale'],
+  [/consumer confidence/i, 'Confiance des consommateurs'],
+  [/consumer sentiment/i, 'Sentiment des consommateurs'],
+  [/building permits/i, 'Permis de construire'],
+  [/housing starts/i, 'Mises en chantier'],
+  [/existing home sales/i, 'Ventes de logements anciens'],
+  [/new home sales/i, 'Ventes de logements neufs'],
+  [/durable goods/i, 'Commandes de biens durables'],
+  [/factory orders/i, 'Commandes à l’industrie'],
+  [/industrial production/i, 'Production industrielle'],
+  [/crude oil inventories/i, 'Stocks de pétrole brut'],
+  [/natural gas storage/i, 'Stocks de gaz naturel'],
+  [/adp non-farm/i, 'Emploi privé ADP'],
+  [/jolts job openings/i, 'Offres d’emploi JOLTS'],
+  [/average earnings index/i, 'Salaires moyens'],
+  [/claimant count change/i, 'Demandeurs d’emploi'],
+  [/employment change/i, 'Variation de l’emploi'],
+  [/eu economic summit/i, 'Sommet économique européen'],
+  [/german ifo business climate/i, 'Climat des affaires Ifo (Allemagne)'],
+  [/french flash services pmi/i, 'PMI des services flash (France)'],
+  [/german flash manufacturing pmi/i, 'PMI manufacturier flash (Allemagne)'],
+  [/speaks/i, 'Discours'],
+  [/press conference/i, 'Conférence de presse'],
+  [/bank holiday/i, 'Jour férié bancaire']
+];
+function eventTitleFr(title) {
+  for (const [re, fr] of EVENT_FR) if (re.test(title)) return fr;
+  return title;
+}
+
 function themeForEvent(title) {
   const t = title.toLowerCase();
   if (/(cpi|inflation|ppi|pce)/.test(t)) return 'inflation';
@@ -96,7 +199,7 @@ async function refreshCalendar(force = false) {
       .map(e => ({
         time: parisTime(e.when),
         currency: e.country,
-        title: e.title,
+        title: eventTitleFr(e.title),
         impact: e.impact === 'High' ? 'rouge' : 'orange',
         forecast: e.forecast || '',
         previous: e.previous || '',
@@ -222,10 +325,18 @@ function stateFor(req) {
   const question = QUESTIONS[room.theme][room.questionIndex] || null;
   const answerCounts = [0, 0, 0, 0];
   for (const choice of room.answers.values()) answerCounts[choice]++;
+  const votes = [...room.pollVotes.entries()].map(([userId, v]) => {
+    const vote = typeof v === 'number' ? { choice: v, amount: null } : v;
+    const known = [...sessions.values()].find(s2 => s2.user.id === userId);
+    return { name: store.users[userId]?.name || known?.user.name || 'Élève', choice: vote.choice, amount: vote.amount };
+  });
   const pollCounts = POLL_CATEGORIES.map((label, i) => ({
     label,
-    count: [...room.pollVotes.values()].filter(v => v === i).length
+    count: votes.filter(v => v.choice === i).length
   }));
+  const withAmount = votes.filter(v => typeof v.amount === 'number' && v.amount !== 0);
+  const topGains = withAmount.filter(v => v.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const topLosses = withAmount.filter(v => v.amount < 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
   const participants = [...sessions.values()]
     .filter(s => s.roomId === room.id && Date.now() - s.lastSeen < 30000)
     .map(s => ({ ...publicUser(s.user), role: s.role }));
@@ -254,7 +365,9 @@ function stateFor(req) {
       open: room.pollOpen,
       categories: pollCounts,
       total: room.pollVotes.size,
-      myVote: room.pollVotes.has(req.session.user.id) ? room.pollVotes.get(req.session.user.id) : null
+      myVote: room.pollVotes.has(req.session.user.id) ? (typeof room.pollVotes.get(req.session.user.id) === 'number' ? { choice: room.pollVotes.get(req.session.user.id), amount: null } : room.pollVotes.get(req.session.user.id)) : null,
+      topGains,
+      topLosses
     },
     participants: uniqueParticipants,
     leaderboard: leaderboard(String(req.session.user.id).startsWith('demo:')), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
@@ -332,9 +445,12 @@ app.post('/api/poll/vote', auth, (req, res) => {
   const choice = Number(req.body?.choice);
   if (!room.pollOpen) return res.status(409).json({ error: 'Le sondage n’est pas ouvert.' });
   if (!Number.isInteger(choice) || choice < 0 || choice >= POLL_CATEGORIES.length) return res.status(400).json({ error: 'Choix invalide.' });
-  room.pollVotes.set(req.session.user.id, choice);
+  let amount = req.body?.amount === null || req.body?.amount === undefined || req.body?.amount === '' ? null : Number(req.body.amount);
+  if (amount !== null && (!Number.isFinite(amount) || Math.abs(amount) > 1000000)) return res.status(400).json({ error: 'Montant invalide.' });
+  if (amount !== null) amount = Math.round(amount * 100) / 100;
+  room.pollVotes.set(req.session.user.id, { choice, amount });
   const key = `${new Date().toISOString().slice(0, 10)}:${room.pollMode}`;
-  store.polls[key] = POLL_CATEGORIES.map((label, i) => ({ label, count: [...room.pollVotes.values()].filter(v => v === i).length }));
+  store.polls[key] = POLL_CATEGORIES.map((label, i) => ({ label, count: [...room.pollVotes.values()].filter(v => (typeof v === 'number' ? v : v.choice) === i).length }));
   saveStore();
   res.json(stateFor(req));
 });
