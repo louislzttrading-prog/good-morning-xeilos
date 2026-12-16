@@ -118,19 +118,45 @@ function render() {
       ? 'Un vote par personne, sans montant : juste le ressenti de la semaine.'
       : 'Un vote par personne, sans montant : juste le ressenti de la veille.';
     const total = Math.max(state.poll.total, 1);
-    $('#pollChoices').innerHTML = '';
-    state.poll.categories.forEach((category, index) => {
-      const pct = Math.round((category.count / total) * 100);
-      const button = document.createElement('button');
-      button.className = `poll-choice${state.poll.myVote === index ? ' selected' : ''}`;
-      button.style.setProperty('--fill', `${state.poll.total ? pct : 0}%`);
-      button.disabled = !state.poll.open;
-      button.innerHTML = `<span><strong>${escapeHtml(category.label)}</strong><span>${category.count} vote${category.count > 1 ? 's' : ''} · ${state.poll.total ? pct : 0} %</span></span>`;
-      button.onclick = async () => { state = await api('/api/poll/vote', { method: 'POST', body: JSON.stringify({ choice: index }) }); render(); };
-      $('#pollChoices').append(button);
-    });
+    const validated = state.poll.myVote !== null && !window.__pollEditing;
+    $('#pollForm').hidden = validated;
+    $('#pollResults').hidden = !validated;
+    if (!validated) {
+      if (window.__pollChoice === undefined && state.poll.myVote) window.__pollChoice = state.poll.myVote.choice;
+      $('#pollChoices').innerHTML = '';
+      state.poll.categories.forEach((category, index) => {
+        const button = document.createElement('button');
+        button.className = `poll-choice${window.__pollChoice === index ? ' selected' : ''}`;
+        button.disabled = !state.poll.open;
+        button.innerHTML = `<span><strong>${escapeHtml(category.label)}</strong></span>`;
+        button.onclick = () => { window.__pollChoice = index; render(); };
+        $('#pollChoices').append(button);
+      });
+      $('#pollValidate').disabled = !state.poll.open || window.__pollChoice === undefined;
+      $('#pollValidate').onclick = async () => {
+        const raw = $('#pollAmount').value.trim();
+        try {
+          state = await api('/api/poll/vote', { method: 'POST', body: JSON.stringify({ choice: window.__pollChoice, amount: raw === '' ? null : Number(raw) }) });
+          window.__pollEditing = false;
+          render();
+        } catch (error) { $('#pollStatus').textContent = error.message; }
+      };
+    } else {
+      const fmt = n => `${n > 0 ? '+' : ''}${n.toLocaleString('fr-FR')} $`;
+      const list = arr => arr.length ? `<ol>${arr.map(v => `<li>${escapeHtml(v.name)} <strong>${fmt(v.amount)}</strong></li>`).join('')}</ol>` : '<p class="calendar-note">Personne n’a partagé de montant pour le moment.</p>';
+      $('#pollResults').innerHTML = `
+        <div class="poll-bars">
+          ${state.poll.categories.map(c => { const pct = state.poll.total ? Math.round((c.count / total) * 100) : 0; return `<div class="poll-bar"><span>${escapeHtml(c.label)}</span><div class="bar"><i style="width:${pct}%"></i></div><strong>${pct} %</strong><small>${c.count} personne(s)</small></div>`; }).join('')}
+        </div>
+        <div class="poll-columns">
+          <div><h3>🏆 Les 5 plus gros gains</h3>${list(state.poll.topGains || [])}</div>
+          <div><h3>💪 Les 5 plus grosses pertes</h3>${list(state.poll.topLosses || [])}<p class="calendar-note">De la plus petite à la plus grosse : si ta journée a piqué, regarde, tu n’es pas seul.</p></div>
+        </div>
+        <button id="pollEdit" class="ghost">Modifier mon vote</button>`;
+      $('#pollEdit').onclick = () => { window.__pollEditing = true; window.__pollChoice = state.poll.myVote.choice; render(); if (state.poll.myVote.amount !== null) $('#pollAmount').value = state.poll.myVote.amount; };
+    }
     $('#pollStatus').textContent = state.poll.open
-      ? `${state.poll.total} vote(s) reçu(s). Tu peux changer ton vote tant que Louis n’a pas fermé le sondage.`
+      ? `${state.poll.total} vote(s) reçu(s).`
       : `Sondage fermé · ${state.poll.total} vote(s).`;
     $('#timer').hidden = true;
     return;

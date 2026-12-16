@@ -67,7 +67,23 @@
 
         <div id="pollPanel" hidden>
           <p id="pollQuestion" class="question"></p>
-          <div id="pollChoices" class="poll-choices"></div>
+          <div id="pollForm">
+            <div class="poll-columns">
+              <div>
+                <h3>Ta journée, c’était comment ?</h3>
+                <div id="pollChoices" class="poll-choices"></div>
+              </div>
+              <div>
+                <h3>Ton résultat (optionnel)</h3>
+                <label>Gain ou perte, en dollars
+                  <input id="pollAmount" type="number" step="any" inputmode="decimal" placeholder="Ex. 250 ou -120">
+                </label>
+                <p class="calendar-note">Laisse vide si tu préfères ne pas le partager. Les 5 plus gros gains et les 5 plus grosses pertes s’afficheront avec les prénoms, pour se rappeler qu’on n’est jamais seul face au marché.</p>
+              </div>
+            </div>
+            <button id="pollValidate" class="coffee poll-validate">Valider mon sondage</button>
+          </div>
+          <div id="pollResults" hidden></div>
           <p id="pollStatus" class="status"></p>
         </div>
       </section>
