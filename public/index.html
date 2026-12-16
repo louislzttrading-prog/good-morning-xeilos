@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Good Morning Xeilos — Quiz & café</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="login" class="login-card">
+    <div class="eyebrow">XEILOS · TRADING ACADEMY</div>
+    <h1>Good Morning Xeilos</h1>
+    <p id="loginText">Connexion à l’activité…</p>
+    <form id="demoForm" hidden>
+      <label for="demoName">Pseudo de test</label>
+      <input id="demoName" maxlength="40" placeholder="Ex. Louis, Camille, Karim…" autocomplete="off">
+      <label class="check"><input id="demoHost" type="checkbox"> Je suis l’animateur</label>
+      <button type="submit">Entrer en mode démo</button>
+      <small>Mode navigateur classique : ouvre cette page dans plusieurs onglets avec des pseudos différents pour simuler les élèves.</small>
+    </form>
+    <p id="loginError" class="error" role="alert"></p>
+  </div>
+
+  <main id="app" hidden>
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">XEILOS · TRADING ACADEMY</div>
+        <h1>Good Morning Xeilos</h1>
+      </div>
+      <div class="live-pill"><span></span> EN DIRECT · <strong id="clock">08:00</strong></div>
+      <div id="meBadge" class="me-badge"></div>
+    </header>
+
+    <section class="layout">
+      <aside class="camera-card">
+        <div class="camera-frame">
+          <div class="camera-placeholder">
+            <div class="avatar-ring">L</div>
+            <strong>Louis</strong>
+            <span>Cadre caméra OBS</span>
+          </div>
+          <div class="camera-tag">☕ On prend le café, on lance la journée</div>
+        </div>
+        <div class="participants card">
+          <h2>Présents <span id="participantCount"></span></h2>
+          <ul id="participants"></ul>
+        </div>
+      </aside>
+
+      <section class="stage card">
+        <div class="stage-head">
+          <div>
+            <div id="modeLabel" class="eyebrow">QUIZ DU MATIN</div>
+            <h2 id="stageTitle">Prêt quand Louis lance la question</h2>
+            <p id="announcement" class="announcement"></p>
+          </div>
+          <div id="timer" class="timer" hidden>20</div>
+        </div>
+
+        <div id="quizPanel">
+          <p id="questionText" class="question">Choisis un thème côté animateur, puis lance le chrono.</p>
+          <div id="choices" class="choices"></div>
+          <p id="quizStatus" class="status"></p>
+          <div id="explain" class="explain" hidden></div>
+        </div>
+
+        <div id="pollPanel" hidden>
+          <p id="pollQuestion" class="question"></p>
+          <div id="pollChoices" class="poll-choices"></div>
+          <p id="pollStatus" class="status"></p>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section id="hostPanel" class="card host" hidden>
+          <h2>🎙️ Animateur</h2>
+          <label>Annonce du jour
+            <input id="announcementInput" maxlength="140" placeholder="Ex. Inflation UK à 8h00, PMI à 10h30">
+          </label>
+          <button id="saveAnnouncement" class="secondary">Afficher l’annonce</button>
+          <div class="theme-grid" id="themeGrid"></div>
+          <div class="host-actions">
+            <button id="startQuestion">▶ Lancer le chrono 20 s</button>
+            <button id="reveal" class="secondary">Révéler la réponse</button>
+            <button id="nextQuestion" class="secondary">Question suivante →</button>
+          </div>
+          <hr>
+          <div class="host-actions">
+            <button id="openYesterday" class="coffee">☕ Sondage café — hier</button>
+            <button id="openWeek" class="coffee">🏁 Bilan de la semaine</button>
+            <button id="closePoll" class="secondary">Fermer le sondage</button>
+            <button id="resetPoll" class="ghost">Réinitialiser les votes</button>
+          </div>
+          <hr>
+          <button id="resetScores" class="danger ghost">Remettre les scores à zéro</button>
+        </section>
+
+        <section class="card leaderboard">
+          <h2>🏆 Scores des matinées</h2>
+          <ol id="leaderboard"></ol>
+          <small>100 points par bonne réponse. Les scores restent d’une matinée à l’autre.</small>
+        </section>
+      </aside>
+    </section>
+
+    <footer>Ambiance café, lecture neutre des annonces, chacun reste responsable de ses décisions. Éducatif, pas de conseil financier.</footer>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+const params = new URLSearchParams(location.search);
+const inDiscord = params.has('frame_id') || location.hostname.endsWith('.discordsays.com');
+const API_BASE = location.hostname.endsWith('.discordsays.com') ? '/.proxy' : '';
+const $ = selector => document.querySelector(selector);
+
+let token = sessionStorage.getItem('gmx-token') || '';
+let state = null;
+let pollTimer = null;
+let clockOffset = 0;
+
+async function api(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Erreur ${response.status}`);
+  return data;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+}
+
+async function connectDiscord() {
+  $('#loginText').textContent = 'Connexion Discord en cours…';
+  const config = await api('/api/config');
+  if (!config.clientId) throw new Error('DISCORD_CLIENT_ID manquant côté serveur.');
+
+  const { DiscordSDK } = await import('./vendor/discord-sdk.mjs');
+  const sdk = new DiscordSDK(config.clientId);
+  await sdk.ready();
+
+  const { code } = await sdk.commands.authorize({
+    client_id: config.clientId,
+    response_type: 'code',
+    state: '',
+    prompt: 'none',
+    scope: ['identify']
+  });
+
+  const session = await api('/api/auth/discord', {
+    method: 'POST',
+    body: JSON.stringify({ code, roomId: sdk.instanceId, host: params.get('host') === '1' })
+  });
+  token = session.token;
+  sessionStorage.setItem('gmx-token', token);
+  await sdk.commands.authenticate({ access_token: session.access_token });
+}
+
+async function connectDemo(name, host) {
+  const roomId = params.get('room') || 'demo';
+  const session = await api('/api/auth/demo', {
+    method: 'POST',
+    body: JSON.stringify({ name, host, roomId })
+  });
+  token = session.token;
+  sessionStorage.setItem('gmx-token', token);
+}
+
+function renderThemes() {
+  const grid = $('#themeGrid');
+  grid.innerHTML = '';
+  for (const [key, theme] of Object.entries(state.themes)) {
+    const button = document.createElement('button');
+    button.textContent = `${theme.icon} ${theme.label}`;
+    button.className = key === state.theme ? 'active' : '';
+    button.onclick = () => hostAction('setTheme', { theme: key });
+    grid.append(button);
+  }
+}
+
+function render() {
+  if (!state) return;
+  clockOffset = state.serverNow - Date.now();
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  $('#meBadge').textContent = `${state.me.name} · ${state.me.role === 'host' ? 'Animateur' : 'Élève'}`;
+  $('#hostPanel').hidden = state.me.role !== 'host';
+  $('#announcement').textContent = state.announcement ? `📌 ${state.announcement}` : '';
+  if (document.activeElement !== $('#announcementInput')) $('#announcementInput').value = state.announcement || '';
+
+  $('#participantCount').textContent = `(${state.participants.length})`;
+  $('#participants').innerHTML = state.participants.length
+    ? state.participants.map(p => `<li>${escapeHtml(p.name)} <span class="role">${p.role === 'host' ? '· animateur' : ''}</span></li>`).join('')
+    : '<li>Personne pour le moment</li>';
+
+  $('#leaderboard').innerHTML = state.leaderboard.length
+    ? state.leaderboard.map(u => `<li>${escapeHtml(u.name)} <span class="points">${u.points} pts</span><br><small>${u.correct}/${u.answered} bonnes réponses</small></li>`).join('')
+    : '<li>Aucun score pour le moment</li>';
+
+  const pollMode = state.phase === 'poll';
+  $('#quizPanel').hidden = pollMode;
+  $('#pollPanel').hidden = !pollMode;
+  renderThemes();
+
+  if (pollMode) {
+    $('#modeLabel').textContent = state.poll.mode === 'week' ? 'BILAN DU VENDREDI' : 'SONDAGE CAFÉ';
+    $('#stageTitle').textContent = state.poll.mode === 'week' ? 'Votre semaine, c’était comment ?' : 'Votre journée d’hier, c’était comment ?';
+    $('#pollQuestion').textContent = state.poll.mode === 'week'
+      ? 'Un vote par personne, sans montant : juste le ressenti de la semaine.'
+      : 'Un vote par personne, sans montant : juste le ressenti de la veille.';
+    const total = Math.max(state.poll.total, 1);
+    $('#pollChoices').innerHTML = '';
+    state.poll.categories.forEach((category, index) => {
+      const pct = Math.round((category.count / total) * 100);
+      const button = document.createElement('button');
+      button.className = `poll-choice${state.poll.myVote === index ? ' selected' : ''}`;
+      button.style.setProperty('--fill', `${state.poll.total ? pct : 0}%`);
+      button.disabled = !state.poll.open;
+      button.innerHTML = `<span><strong>${escapeHtml(category.label)}</strong><span>${category.count} vote${category.count > 1 ? 's' : ''} · ${state.poll.total ? pct : 0} %</span></span>`;
+      button.onclick = async () => { state = await api('/api/poll/vote', { method: 'POST', body: JSON.stringify({ choice: index }) }); render(); };
+      $('#pollChoices').append(button);
+    });
+    $('#pollStatus').textContent = state.poll.open
+      ? `${state.poll.total} vote(s) reçu(s). Tu peux changer ton vote tant que Louis n’a pas fermé le sondage.`
+      : `Sondage fermé · ${state.poll.total} vote(s).`;
+    $('#timer').hidden = true;
+    return;
+  }
+
+  const theme = state.themes[state.theme];
+  $('#modeLabel').textContent = `QUIZ DU MATIN · ${theme.label.toUpperCase()}`;
+  $('#stageTitle').textContent = `Question ${state.questionIndex + 1} / ${state.questionTotal}`;
+  $('#questionText').textContent = state.question?.text || 'Question terminée.';
+  $('#choices').innerHTML = '';
+  (state.question?.choices || []).forEach((choice, index) => {
+    const button = document.createElement('button');
+    const revealed = state.phase === 'revealed';
+    button.className = [
+      'choice',
+      state.myAnswer === index ? 'selected' : '',
+      revealed && state.question.answer === index ? 'correct' : '',
+      revealed && state.myAnswer === index && state.question.answer !== index ? 'wrong' : ''
+    ].join(' ');
+    button.disabled = state.phase !== 'question' || state.myAnswer !== null;
+    const count = state.answerCounts ? `<span class="count">${state.answerCounts[index]} réponse(s)</span>` : '';
+    button.innerHTML = `<span class="letter">${'ABCD'[index]}</span><span>${escapeHtml(choice)}</span>${count}`;
+    button.onclick = async () => {
+      try {
+        state = await api('/api/answer', { method: 'POST', body: JSON.stringify({ choice: index }) });
+        render();
+      } catch (error) { $('#quizStatus').textContent = error.message; }
+    };
+    $('#choices').append(button);
+  });
+
+  $('#explain').hidden = state.phase !== 'revealed';
+  $('#explain').textContent = state.phase === 'revealed' ? `💡 ${state.question.explain}` : '';
+  $('#quizStatus').textContent = {
+    idle: state.me.role === 'host' ? 'Choisis le thème, puis lance le chrono quand tout le monde est prêt.' : 'Louis va lancer la question dans un instant.',
+    question: state.myAnswer === null ? `${state.answeredCount} réponse(s) reçue(s). À toi de cliquer !` : `Réponse enregistrée. ${state.answeredCount} réponse(s) reçue(s).`,
+    revealed: state.myAnswer === null ? 'Temps écoulé ou révélation par Louis.' : (state.myAnswer === state.question.answer ? 'Bonne réponse : +100 points 🎉' : 'Pas cette fois, on apprend et on continue ☕')
+  }[state.phase] || '';
+  updateTimer();
+}
+
+function updateTimer() {
+  const timer = $('#timer');
+  if (!state || state.phase !== 'question' || !state.deadline) {
+    timer.hidden = true;
+    return;
+  }
+  const remaining = Math.max(0, Math.ceil((state.deadline - (Date.now() + clockOffset)) / 1000));
+  timer.hidden = false;
+  timer.textContent = remaining;
+}
+
+async function refresh() {
+  if (!token) return;
+  try {
+    state = await api('/api/state');
+    render();
+  } catch (error) {
+    $('#quizStatus').textContent = error.message;
+  }
+}
+
+async function hostAction(action, extra = {}) {
+  try {
+    state = await api('/api/host/action', { method: 'POST', body: JSON.stringify({ action, ...extra }) });
+    render();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function bindHostControls() {
+  $('#saveAnnouncement').onclick = () => hostAction('setAnnouncement', { announcement: $('#announcementInput').value });
+  $('#startQuestion').onclick = () => hostAction('startQuestion');
+  $('#reveal').onclick = () => hostAction('reveal');
+  $('#nextQuestion').onclick = () => hostAction('nextQuestion');
+  $('#openYesterday').onclick = () => hostAction('openPoll', { mode: 'yesterday' });
+  $('#openWeek').onclick = () => hostAction('openPoll', { mode: 'week' });
+  $('#closePoll').onclick = () => hostAction('closePoll');
+  $('#resetPoll').onclick = () => hostAction('resetPoll');
+  $('#resetScores').onclick = () => {
+    if (confirm('Remettre tous les scores des matinées à zéro ?')) hostAction('resetScores');
+  };
+}
+
+async function boot() {
+  bindHostControls();
+  setInterval(() => {
+    $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    updateTimer();
+  }, 250);
+
+  try {
+    if (inDiscord) {
+      await connectDiscord();
+    } else if (token) {
+      try { await refresh(); } catch { token = ''; sessionStorage.removeItem('gmx-token'); }
+    }
+    if (!inDiscord && !token) {
+      const config = await api('/api/config');
+      $('#loginText').textContent = config.demoAllowed
+        ? 'Tu es hors Discord : mode démo pour tester l’animateur et les élèves dans plusieurs onglets.'
+        : 'Ouvre cette application depuis Discord.';
+      $('#demoForm').hidden = !config.demoAllowed;
+      $('#demoName').value = params.get('name') || '';
+      $('#demoHost').checked = params.get('host') === '1';
+      return;
+    }
+    await refresh();
+    clearInterval(pollTimer);
+    pollTimer = setInterval(refresh, 1000);
+  } catch (error) {
+    $('#loginError').textContent = error.message;
+    $('#loginText').textContent = 'La connexion a échoué. Vérifie la configuration Discord dans le README.';
+  }
+}
+
+$('#demoForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  try {
+    await connectDemo($('#demoName').value, $('#demoHost').checked);
+    await refresh();
+    clearInterval(pollTimer);
+    pollTimer = setInterval(refresh, 1000);
+  } catch (error) {
+    $('#loginError').textContent = error.message;
+  }
+});
+
+boot();
