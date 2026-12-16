@@ -90,8 +90,19 @@ function render() {
     : '<li>Personne pour le moment</li>';
 
   $('#leaderboard').innerHTML = state.leaderboard.length
-    ? state.leaderboard.map(u => `<li>${escapeHtml(u.name)} <span class="points">${u.points} pts</span><br><small>${u.correct}/${u.answered} bonnes réponses</small></li>`).join('')
+    ? state.leaderboard.map(u => `<li>${escapeHtml(u.name)} <span class="points">${u.points} pts</span>${state.me.role === 'host' ? ` <button class="delete-user" data-user="${escapeHtml(u.id)}" title="Retirer du tableau">✕</button>` : ''}<br><small>${u.correct}/${u.answered} bonnes réponses</small></li>`).join('')
     : '<li>Aucun score pour le moment</li>';
+  document.querySelectorAll('.delete-user').forEach(btn => {
+    btn.onclick = () => hostAction('deleteUser', { userId: btn.dataset.user });
+  });
+
+  const events = state.calendar?.events || [];
+  $('#calendarEvents').innerHTML = events.length
+    ? events.map((ev, i) => `<li><button class="event ${ev.impact}" data-index="${i}" ${state.me.role !== 'host' ? 'disabled' : ''} title="${state.me.role === 'host' ? 'Cliquer pour en faire le thème du quiz' : ''}"><span class="dot"></span><strong>${escapeHtml(ev.time)}</strong> ${escapeHtml(ev.currency)} · ${escapeHtml(ev.title)}${ev.forecast ? `<br><small>Attendu ${escapeHtml(ev.forecast)}${ev.previous ? ` · précédent ${escapeHtml(ev.previous)}` : ''}</small>` : ''}</button></li>`).join('')
+    : `<li class="calendar-empty">${escapeHtml(state.calendar?.error || 'Aucune annonce orange ou rouge aujourd’hui : journée calme ☕')}</li>`;
+  document.querySelectorAll('.event').forEach(btn => {
+    btn.onclick = () => hostAction('pickEvent', { index: Number(btn.dataset.index) });
+  });
 
   const pollMode = state.phase === 'poll';
   $('#quizPanel').hidden = pollMode;
@@ -185,7 +196,7 @@ async function hostAction(action, extra = {}) {
     state = await api('/api/host/action', { method: 'POST', body: JSON.stringify({ action, ...extra }) });
     render();
   } catch (error) {
-    alert(error.message);
+    $('#quizStatus').textContent = error.message;
   }
 }
 
@@ -198,9 +209,19 @@ function bindHostControls() {
   $('#openWeek').onclick = () => hostAction('openPoll', { mode: 'week' });
   $('#closePoll').onclick = () => hostAction('closePoll');
   $('#resetPoll').onclick = () => hostAction('resetPoll');
-  $('#resetScores').onclick = () => {
-    if (confirm('Remettre tous les scores des matinées à zéro ?')) hostAction('resetScores');
+  let resetArmed = false;
+  $('#resetScores').onclick = event => {
+    if (!resetArmed) {
+      resetArmed = true;
+      event.target.textContent = '⚠️ Cliquer encore pour confirmer la remise à zéro';
+      setTimeout(() => { resetArmed = false; event.target.textContent = 'Remettre les scores à zéro'; }, 5000);
+      return;
+    }
+    resetArmed = false;
+    event.target.textContent = 'Remettre les scores à zéro';
+    hostAction('resetScores');
   };
+  $('#refreshCalendar').onclick = () => hostAction('refreshCalendar');
 }
 
 async function boot() {

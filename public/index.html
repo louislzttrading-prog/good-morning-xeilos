@@ -33,13 +33,14 @@
 
     <section class="layout">
       <aside class="camera-card">
-        <div class="camera-frame">
-          <div class="camera-placeholder">
-            <div class="avatar-ring">L</div>
-            <strong>Louis</strong>
-            <span>Cadre caméra OBS</span>
-          </div>
-          <div class="camera-tag">☕ On prend le café, on lance la journée</div>
+        <div class="host-card card">
+          <div class="avatar-ring">L</div>
+          <div><strong>Louis, votre animateur</strong><br><span>☕ On prend le café, on lance la journée</span></div>
+        </div>
+        <div class="card calendar-card">
+          <h2>📅 Annonces du jour</h2>
+          <p class="calendar-note">Orange et rouge du calendrier, heures de Paris. Mise à jour automatique.</p>
+          <ul id="calendarEvents" class="calendar-events"></ul>
         </div>
         <div class="participants card">
           <h2>Présents <span id="participantCount"></span></h2>
@@ -74,10 +75,11 @@
       <aside class="side">
         <section id="hostPanel" class="card host" hidden>
           <h2>🎙️ Animateur</h2>
-          <label>Annonce du jour
-            <input id="announcementInput" maxlength="140" placeholder="Ex. Inflation UK à 8h00, PMI à 10h30">
+          <label>Texte libre à afficher (optionnel)
+            <input id="announcementInput" maxlength="140" placeholder="Ou clique une annonce du jour à gauche">
           </label>
-          <button id="saveAnnouncement" class="secondary">Afficher l’annonce</button>
+          <button id="saveAnnouncement" class="secondary">Afficher ce texte</button>
+          <button id="refreshCalendar" class="ghost">↻ Recharger les annonces du jour</button>
           <div class="theme-grid" id="themeGrid"></div>
           <div class="host-actions">
             <button id="startQuestion">▶ Lancer le chrono 20 s</button>
@@ -89,7 +91,7 @@
             <button id="openYesterday" class="coffee">☕ Sondage café — hier</button>
             <button id="openWeek" class="coffee">🏁 Bilan de la semaine</button>
             <button id="closePoll" class="secondary">Fermer le sondage</button>
-            <button id="resetPoll" class="ghost">Réinitialiser les votes</button>
+            <button id="resetPoll" class="ghost">Réinitialiser les votes du sondage</button>
           </div>
           <hr>
           <button id="resetScores" class="danger ghost">Remettre les scores à zéro</button>
