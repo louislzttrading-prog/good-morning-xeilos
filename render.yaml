@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: good-morning-xeilos
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    envVars:
+      - key: DISCORD_CLIENT_ID
+        value: "1582886825591316511"
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: HOST_DISCORD_IDS
+        sync: false
+      - key: ALLOW_DEMO
+        value: "true"

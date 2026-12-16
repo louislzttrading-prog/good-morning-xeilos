@@ -1,0 +1,23 @@
+{
+  "name": "good-morning-xeilos-discord-activity",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype d'Activité Discord Good Morning Xeilos : quiz éco du matin, sondage café et bilan du vendredi.",
+  "scripts": {
+    "build:sdk": "esbuild node_modules/@discord/embedded-app-sdk/output/index.mjs --bundle --format=esm --platform=browser --minify --outfile=public/vendor/discord-sdk.mjs",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "^2.0.0",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
