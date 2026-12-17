@@ -112,6 +112,7 @@ main { width: min(1680px, 100%); margin: 0 auto; padding: 1rem; }
 .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .55rem; }
 .theme-grid button { padding: .65rem .45rem; background: rgba(255,255,255,.08); border: 1px solid var(--border); }
 .theme-grid button.active { background: linear-gradient(135deg, var(--red), #991b1b); }
+.host-label { margin: .8rem 0 .45rem; font-weight: 800; color: var(--muted); font-size: .9rem; }
 .host-actions { display: grid; gap: .55rem; }
 .leaderboard li::marker { color: var(--cyan); font-weight: 900; }
 .leaderboard .points { float: right; font-weight: 900; }

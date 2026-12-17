@@ -74,7 +74,7 @@
           <div id="pollForm">
             <div class="poll-columns">
               <div>
-                <h3>Ta journée, c’était comment ?</h3>
+                <h3 id="pollChoiceTitle">Ta journée, c’était comment ?</h3>
                 <div id="pollChoices" class="poll-choices"></div>
               </div>
               <div>
@@ -82,7 +82,7 @@
                 <label>Gain ou perte, en dollars
                   <input id="pollAmount" type="number" step="any" inputmode="decimal" placeholder="Ex. 250 ou -120">
                 </label>
-                <p class="poll-note">On est ensemble, dans le gain comme dans la perte. Ce sondage n’a rien d’officiel : c’est juste pour comparer nos journées, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle journée, en fonction de nos résultats de la veille. Laisse vide si tu préfères ne pas partager ton montant.</p>
+                <p class="poll-note" id="pollNote">On est ensemble, dans le gain comme dans la perte. Ce sondage n’a rien d’officiel : c’est juste pour comparer nos journées, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle journée, en fonction de nos résultats de la veille. Le montant est optionnel : partage-le seulement si tu veux.</p>
               </div>
             </div>
             <button id="pollValidate" class="coffee poll-validate">Valider mon sondage</button>
@@ -101,6 +101,8 @@
           <button id="saveAnnouncement" class="secondary">Afficher ce texte</button>
           <button id="refreshCalendar" class="ghost">↻ Recharger les annonces du jour</button>
           <div class="theme-grid" id="themeGrid"></div>
+          <p class="host-label">Difficulté des questions</p>
+          <div class="theme-grid" id="difficultyGrid"></div>
           <div class="host-actions">
             <button id="startQuestion">▶ Lancer le chrono 10 s</button>
             <button id="reveal" class="secondary">Révéler la réponse</button>
@@ -121,7 +123,7 @@
         <section class="card leaderboard">
           <h2>🏆 Scores des matinées</h2>
           <ol id="leaderboard"></ol>
-          <small>100 points par bonne réponse. Les scores restent d’une matinée à l’autre.</small>
+          <small>Points selon la difficulté : Facile 100, Intermédiaire 200, Expert 300. Les scores restent d’une matinée à l’autre.</small>
         </section>
       </aside>
     </section>

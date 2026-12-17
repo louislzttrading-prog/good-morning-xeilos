@@ -70,6 +70,13 @@ async function connectDemo(name, host) {
   sessionStorage.setItem('gmx-token', token);
 }
 
+const DIFFICULTY_BUTTONS = [
+  ['facile', '🟢 Facile · 100 pts'],
+  ['intermediaire', '🟠 Intermédiaire · 200 pts'],
+  ['expert', '🔴 Expert · 300 pts'],
+  ['mixte', '🎲 Mixte · tous niveaux']
+];
+
 function renderThemes() {
   const grid = $('#themeGrid');
   grid.innerHTML = '';
@@ -79,6 +86,15 @@ function renderThemes() {
     button.className = key === state.theme ? 'active' : '';
     button.onclick = () => hostAction('setTheme', { theme: key });
     grid.append(button);
+  }
+  const difficultyGrid = $('#difficultyGrid');
+  difficultyGrid.innerHTML = '';
+  for (const [key, label] of DIFFICULTY_BUTTONS) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.className = key === state.difficulty ? 'active' : '';
+    button.onclick = () => hostAction('setDifficulty', { difficulty: key });
+    difficultyGrid.append(button);
   }
 }
 
@@ -138,9 +154,11 @@ function render() {
   if (pollMode) {
     $('#modeLabel').textContent = state.poll.mode === 'week' ? 'BILAN DU VENDREDI' : 'SONDAGE CAFÉ';
     $('#stageTitle').textContent = state.poll.mode === 'week' ? 'Votre semaine, c’était comment ?' : 'Votre journée d’hier, c’était comment ?';
-    $('#pollQuestion').textContent = state.poll.mode === 'week'
-      ? 'Un vote par personne, sans montant : juste le ressenti de la semaine.'
-      : 'Un vote par personne, sans montant : juste le ressenti de la veille.';
+    $('#pollQuestion').textContent = 'Un vote par personne. Le montant est optionnel : partage-le seulement si tu veux.';
+    $('#pollChoiceTitle').textContent = state.poll.mode === 'week' ? 'Ta semaine, c’était comment ?' : 'Ta journée, c’était comment ?';
+    $('#pollNote').textContent = state.poll.mode === 'week'
+      ? 'On est ensemble, dans le gain comme dans la perte. Ce bilan n’a rien d’officiel : c’est juste pour comparer nos semaines, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle semaine. Le montant est optionnel : partage-le seulement si tu veux.'
+      : 'On est ensemble, dans le gain comme dans la perte. Ce sondage n’a rien d’officiel : c’est juste pour comparer nos journées, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle journée, en fonction de nos résultats de la veille. Le montant est optionnel : partage-le seulement si tu veux.';
     const total = Math.max(state.poll.total, 1);
     const validated = state.poll.myVote !== null && !window.__pollEditing;
     $('#pollForm').hidden = validated;
@@ -174,7 +192,7 @@ function render() {
         </div>
         <div class="poll-columns">
           <div><h3>🏆 Les 5 plus gros gains</h3>${list(state.poll.topGains || [])}</div>
-          <div><h3>💪 Les 5 plus grosses pertes</h3>${list(state.poll.topLosses || [])}<p class="calendar-note">De la plus petite à la plus grosse : si ta journée a piqué, regarde, tu n’es pas seul.</p></div>
+          <div><h3>💪 Les 5 plus grosses pertes</h3>${list(state.poll.topLosses || [])}<p class="calendar-note">De la plus petite à la plus grosse : si ta ${state.poll.mode === 'week' ? 'semaine' : 'journée'} a piqué, regarde, tu n’es pas seul.</p></div>
         </div>
         <button id="pollEdit" class="ghost">Modifier mon vote</button>`;
       $('#pollEdit').onclick = () => { window.__pollEditing = true; window.__pollChoice = state.poll.myVote.choice; render(); if (state.poll.myVote.amount !== null) $('#pollAmount').value = state.poll.myVote.amount; };
@@ -187,7 +205,9 @@ function render() {
   }
 
   const theme = state.themes[state.theme];
-  $('#modeLabel').textContent = `QUIZ DU MATIN · ${theme.label.toUpperCase()}`;
+  $('#modeLabel').textContent = state.question
+    ? `QUIZ DU MATIN · ${theme.label.toUpperCase()} · NIVEAU ${state.question.level} ${state.question.levelLabel.toUpperCase()} · ${state.question.points} PTS`
+    : `QUIZ DU MATIN · ${theme.label.toUpperCase()}`;
   $('#stageTitle').textContent = `Question ${state.questionIndex + 1} / ${state.questionTotal}`;
   $('#questionText').textContent = state.question?.text || 'Question terminée.';
   $('#choices').innerHTML = '';
@@ -220,7 +240,7 @@ function render() {
   $('#quizStatus').textContent = {
     idle: state.me.role === 'host' ? 'Choisis le thème, puis lance le chrono quand tout le monde est prêt.' : 'Louis va lancer la question dans un instant.',
     question: state.myAnswer === null ? `${state.answeredCount} réponse(s) reçue(s). À toi de cliquer !` : `Réponse enregistrée. ${state.answeredCount} réponse(s) reçue(s).`,
-    revealed: state.myAnswer === null ? 'Temps écoulé ou révélation par Louis.' : (state.myAnswer === state.question.answer ? 'Bonne réponse : +100 points 🎉' : 'Pas cette fois, on apprend et on continue ☕')
+    revealed: state.myAnswer === null ? 'Temps écoulé ou révélation par Louis.' : (state.myAnswer === state.question.answer ? `Bonne réponse : +${state.question.points} points 🎉` : 'Pas cette fois, on apprend et on continue ☕')
   }[state.phase] || '';
   updateTimer();
 }
