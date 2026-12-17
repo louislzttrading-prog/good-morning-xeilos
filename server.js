@@ -187,7 +187,7 @@ function themeForEvent(title) {
 async function refreshCalendar(force = false) {
   if (!force && Date.now() - calendarCache.fetchedAt < 6 * 3600 * 1000) return calendarCache;
   try {
-    const res = await fetch(CALENDAR_URL, { headers: { 'User-Agent': 'GoodMorningXeilos/1.0' } });
+    const res = await fetch(CALENDAR_URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GoodMorningXeilos/1.0)', Accept: 'application/json' } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     const today = parisDay(new Date());
@@ -208,12 +208,14 @@ async function refreshCalendar(force = false) {
     calendarCache = { fetchedAt: Date.now(), events, error: null };
   } catch (error) {
     console.error('Calendrier économique indisponible', error.message);
-    calendarCache = { ...calendarCache, fetchedAt: Date.now(), error: 'Calendrier indisponible pour le moment.' };
+    // En cas d'échec (limite de requêtes du flux), on réessaie dans 2 minutes
+    // au lieu d'attendre 6 heures, et on garde les anciennes annonces si on en a.
+    calendarCache = { ...calendarCache, fetchedAt: Date.now() - 6 * 3600 * 1000 + 2 * 60 * 1000, error: calendarCache.events.length ? null : 'Calendrier en cours de chargement, réessaie dans une minute.' };
   }
   return calendarCache;
 }
 refreshCalendar();
-setInterval(() => refreshCalendar(), 6 * 3600 * 1000).unref?.();
+setInterval(() => refreshCalendar(), 60 * 1000).unref?.();
 
 
 let store = { users: {}, polls: {} };
