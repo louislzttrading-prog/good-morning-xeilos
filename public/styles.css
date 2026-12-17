@@ -154,3 +154,6 @@ footer { color: var(--muted); text-align: center; padding: 1rem; font-size: .88r
 .poll-bar small { color: var(--muted); }
 #pollResults ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .35rem; }
 @media (max-width: 760px) { .poll-columns { grid-template-columns: 1fr; } .poll-bar { grid-template-columns: 1fr 64px; } .poll-bar .bar { grid-column: 1 / -1; order: 3; } }
+
+.poll-note { color: var(--muted); font-size: .88rem; line-height: 1.55; margin: .9rem 0 0; }
+#pollAmount { margin-bottom: .2rem; }
