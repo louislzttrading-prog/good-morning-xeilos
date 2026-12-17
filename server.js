@@ -218,7 +218,7 @@ refreshCalendar();
 setInterval(() => refreshCalendar(), 60 * 1000).unref?.();
 
 
-let store = { users: {}, polls: {} };
+let store = { users: {}, polls: {}, daily: {}, monthly: {} };
 try {
   store = { ...store, ...JSON.parse(await fs.readFile(SCORES_FILE, 'utf8')) };
 } catch { /* premier lancement */ }
@@ -313,6 +313,16 @@ function scoreRoom(room) {
       }
       entry.lastSeen = new Date().toISOString();
       store.users[userId] = entry;
+      const dayKey = parisDay(new Date());
+      const monthKey = dayKey.slice(0, 7);
+      for (const [bucket, key] of [[store.daily, dayKey], [store.monthly, monthKey]]) {
+        bucket[key] = bucket[key] || {};
+        const rec = bucket[key][userId] || { name: entry.name, points: 0, correct: 0, answered: 0, demo: entry.demo };
+        rec.name = entry.name;
+        rec.answered += 1;
+        if (choice === question.answer) { rec.correct += 1; rec.points += 100; }
+        bucket[key][userId] = rec;
+      }
     }
     room.scored = true;
     saveStore();
@@ -372,6 +382,15 @@ function stateFor(req) {
       topLosses
     },
     participants: uniqueParticipants,
+    podium: (() => {
+      const demo = String(req.session.user.id).startsWith('demo:');
+      const top = bucket => Object.entries(bucket || {})
+        .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === demo)
+        .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
+        .sort((a, b) => b.points - a.points || b.correct - a.correct)
+        .slice(0, 3);
+      return { today: top(store.daily?.[parisDay(new Date())]), month: top(store.monthly?.[parisDay(new Date()).slice(0, 7)]) };
+    })(),
     leaderboard: leaderboard(String(req.session.user.id).startsWith('demo:')), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
   };
 }
@@ -499,9 +518,24 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     for (const [id, u] of Object.entries(store.users)) {
       if (Boolean(u.demo ?? String(id).startsWith('demo:')) === demo) delete store.users[id];
     }
+    for (const bucket of [store.daily, store.monthly]) {
+      for (const key of Object.keys(bucket || {})) {
+        for (const [id, u] of Object.entries(bucket[key])) {
+          if (Boolean(u.demo ?? String(id).startsWith('demo:')) === demo) delete bucket[key][id];
+        }
+      }
+    }
     saveStore();
+  } else if (action === 'endQuiz') {
+    if (room.phase === 'question') scoreRoom(room);
+    room.phase = 'podium';
+    room.deadline = null;
   } else if (action === 'deleteUser') {
-    delete store.users[String(req.body?.userId || '')];
+    const uid = String(req.body?.userId || '');
+    delete store.users[uid];
+    for (const bucket of [store.daily, store.monthly]) {
+      for (const key of Object.keys(bucket || {})) delete bucket[key][uid];
+    }
     saveStore();
   } else if (action === 'refreshCalendar') {
     refreshCalendar(true);
