@@ -282,6 +282,8 @@ function createSession(user, roomId, wantsHost) {
   let role = 'student';
   if (HOST_IDS.size) role = HOST_IDS.has(String(user.id)) ? 'host' : 'student';
   else if (wantsHost || !room.hostId) role = 'host';
+  // Louis est toujours animateur, même s'il rejoint après un élève.
+  if (/^louis\b/i.test(user.name || '')) role = 'host';
   if (role === 'host') room.hostId = user.id;
 
   const token = crypto.randomBytes(32).toString('hex');
