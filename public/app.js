@@ -107,8 +107,26 @@ function render() {
   });
 
   const pollMode = state.phase === 'poll';
-  $('#quizPanel').hidden = pollMode;
+  const podiumMode = state.phase === 'podium';
+  $('#quizPanel').hidden = pollMode || podiumMode;
   $('#pollPanel').hidden = !pollMode;
+  $('#podiumPanel').hidden = !podiumMode;
+  if (podiumMode) {
+    $('#modeLabel').textContent = 'QUIZ DU MATIN · PODIUM';
+    $('#stageTitle').textContent = '🏆 Les champions du jour';
+    const medals = ['🥇', '🥈', '🥉'];
+    const rows = arr => arr.length
+      ? arr.map((u, i) => `<div class="podium-row rank-${i + 1}"><span class="medal">${medals[i]}</span><strong>${escapeHtml(u.name)}</strong><span>${u.correct}/${u.answered} bonnes réponses</span><strong class="points">${u.points} pts</strong></div>`).join('')
+      : '<p class="calendar-note">Aucun score aujourd’hui pour le moment.</p>';
+    $('#podiumContent').innerHTML = `
+      <div class="podium">${rows(state.podium?.today || [])}</div>
+      <h3 class="podium-month-title">👑 Champions du mois en cours</h3>
+      <div class="podium">${rows(state.podium?.month || [])}</div>
+      <p class="calendar-note">Les scores s’additionnent chaque matinée : à la fin du mois, on élit le ou les grands champions. Bravo à toutes et à tous, on se retrouve demain café à la main ☕</p>`;
+    $('#timer').hidden = true;
+    renderThemes();
+    return;
+  }
   renderThemes();
 
   if (pollMode) {
@@ -261,6 +279,7 @@ function bindHostControls() {
   $('#startQuestion').onclick = () => hostAction('startQuestion');
   $('#reveal').onclick = () => hostAction('reveal');
   $('#nextQuestion').onclick = () => hostAction('nextQuestion');
+  $('#endQuiz').onclick = () => hostAction('endQuiz');
   $('#openYesterday').onclick = () => hostAction('openPoll', { mode: 'yesterday' });
   $('#openWeek').onclick = () => hostAction('openPoll', { mode: 'week' });
   $('#closePoll').onclick = () => hostAction('closePoll');

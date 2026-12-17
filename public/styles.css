@@ -157,3 +157,10 @@ footer { color: var(--muted); text-align: center; padding: 1rem; font-size: .88r
 
 .poll-note { color: var(--muted); font-size: .88rem; line-height: 1.55; margin: .9rem 0 0; }
 #pollAmount { margin-bottom: .2rem; }
+
+.podium { display: grid; gap: .8rem; margin: 1.2rem 0; }
+.podium-row { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid var(--border); font-size: 1.1rem; }
+.podium-row .medal { font-size: 2rem; }
+.podium-row .points { margin-left: auto; color: var(--cyan); }
+.podium-row.rank-1 { background: linear-gradient(135deg, rgba(245,158,11,.35), rgba(255,36,56,.18)); border-color: rgba(245,158,11,.7); font-size: 1.3rem; }
+.podium-month-title { margin-top: 1.6rem; }
