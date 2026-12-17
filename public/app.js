@@ -22,6 +22,12 @@ async function api(path, options = {}) {
   return data;
 }
 
+function avatarHtml(user, size = 40) {
+  if (user?.avatar) return `<img class="avatar" src="${escapeHtml(user.avatar)}" alt="" width="${size}" height="${size}">`;
+  const initial = escapeHtml((user?.name || '?').trim().charAt(0).toUpperCase() || '?');
+  return `<span class="avatar avatar-fallback" style="width:${size}px;height:${size}px">${initial}</span>`;
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 }
@@ -88,11 +94,11 @@ function render() {
 
   $('#participantCount').textContent = `(${state.participants.length})`;
   $('#participants').innerHTML = state.participants.length
-    ? state.participants.map(p => `<li>${escapeHtml(p.name)} <span class="role">${p.role === 'host' ? '· animateur' : ''}</span></li>`).join('')
+    ? state.participants.map(p => `<li class="with-avatar">${avatarHtml(p, 28)} ${escapeHtml(p.name)} <span class="role">${p.role === 'host' ? '· animateur' : ''}</span></li>`).join('')
     : '<li>Personne pour le moment</li>';
 
   $('#leaderboard').innerHTML = state.leaderboard.length
-    ? state.leaderboard.map(u => `<li>${escapeHtml(u.name)} <span class="points">${u.points} pts</span>${state.me.role === 'host' ? ` <button class="delete-user" data-user="${escapeHtml(u.id)}" title="Retirer du tableau">✕</button>` : ''}<br><small>${u.correct}/${u.answered} bonnes réponses</small></li>`).join('')
+    ? state.leaderboard.map(u => `<li class="with-avatar">${avatarHtml(u, 32)} ${escapeHtml(u.name)} <span class="points">${u.points} pts</span>${state.me.role === 'host' ? ` <button class="delete-user" data-user="${escapeHtml(u.id)}" title="Retirer du tableau">✕</button>` : ''}<br><small>${u.correct}/${u.answered} bonnes réponses</small></li>`).join('')
     : '<li>Aucun score pour le moment</li>';
   document.querySelectorAll('.delete-user').forEach(btn => {
     btn.onclick = () => hostAction('deleteUser', { userId: btn.dataset.user });
@@ -116,7 +122,7 @@ function render() {
     $('#stageTitle').textContent = '🏆 Les champions du jour';
     const medals = ['🥇', '🥈', '🥉'];
     const rows = arr => arr.length
-      ? arr.map((u, i) => `<div class="podium-row rank-${i + 1}"><span class="medal">${medals[i]}</span><strong>${escapeHtml(u.name)}</strong><span>${u.correct}/${u.answered} bonnes réponses</span><strong class="points">${u.points} pts</strong></div>`).join('')
+      ? arr.map((u, i) => `<div class="podium-row rank-${i + 1}"><span class="medal">${medals[i]}</span>${avatarHtml(u, i === 0 ? 96 : 72)}<strong>${escapeHtml(u.name)}</strong><span>${u.correct}/${u.answered} bonnes réponses</span><strong class="points">${u.points} pts</strong></div>`).join('')
       : '<p class="calendar-note">Aucun score aujourd’hui pour le moment.</p>';
     $('#podiumContent').innerHTML = `
       <div class="podium">${rows(state.podium?.today || [])}</div>
@@ -161,7 +167,7 @@ function render() {
       };
     } else {
       const fmt = n => `${n > 0 ? '+' : ''}${n.toLocaleString('fr-FR')} $`;
-      const list = arr => arr.length ? `<ol>${arr.map(v => `<li>${escapeHtml(v.name)} <strong>${fmt(v.amount)}</strong></li>`).join('')}</ol>` : '<p class="calendar-note">Personne n’a partagé de montant pour le moment.</p>';
+      const list = arr => arr.length ? `<ol>${arr.map(v => `<li class="with-avatar">${avatarHtml(v, 32)} ${escapeHtml(v.name)} <strong>${fmt(v.amount)}</strong></li>`).join('')}</ol>` : '<p class="calendar-note">Personne n’a partagé de montant pour le moment.</p>';
       $('#pollResults').innerHTML = `
         <div class="poll-bars">
           ${state.poll.categories.map(c => { const pct = state.poll.total ? Math.round((c.count / total) * 100) : 0; return `<div class="poll-bar"><span>${escapeHtml(c.label)}</span><div class="bar"><i style="width:${pct}%"></i></div><strong>${pct} %</strong><small>${c.count} personne(s)</small></div>`; }).join('')}

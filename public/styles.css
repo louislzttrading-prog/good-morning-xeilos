@@ -164,3 +164,9 @@ footer { color: var(--muted); text-align: center; padding: 1rem; font-size: .88r
 .podium-row .points { margin-left: auto; color: var(--cyan); }
 .podium-row.rank-1 { background: linear-gradient(135deg, rgba(245,158,11,.35), rgba(255,36,56,.18)); border-color: rgba(245,158,11,.7); font-size: 1.3rem; }
 .podium-month-title { margin-top: 1.6rem; }
+
+.avatar { border-radius: 50%; object-fit: cover; vertical-align: middle; border: 2px solid rgba(255,255,255,.55); }
+.avatar-fallback { display: inline-grid; place-items: center; background: linear-gradient(145deg, var(--electric), #062a6e); font-weight: 900; color: white; }
+.with-avatar { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.podium-row .avatar { border-width: 3px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.podium-row.rank-1 .avatar { border-color: #f59e0b; }
