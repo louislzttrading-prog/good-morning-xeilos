@@ -208,6 +208,21 @@ async function refreshCalendar(force = false) {
     calendarCache = { fetchedAt: Date.now(), events, error: null };
   } catch (error) {
     console.error('Calendrier économique indisponible', error.message);
+    // Secours : instantané du calendrier déposé dans le dépôt (mis à jour par Niro),
+    // pour que les annonces s'affichent même si le flux bloque l'hébergeur.
+    if (!calendarCache.events.length) {
+      try {
+        const raw = JSON.parse(await fs.readFile(path.join(__dirname, 'data', 'calendar-snapshot.json'), 'utf8'));
+        const today = parisDay(new Date());
+        const events = raw
+          .filter(e => ['High', 'Medium'].includes(e.impact) && CALENDAR_CURRENCIES.has(e.country))
+          .map(e => ({ ...e, when: new Date(e.date) }))
+          .filter(e => !Number.isNaN(e.when) && parisDay(e.when) === today)
+          .sort((a, b) => a.when - b.when)
+          .map(e => ({ time: parisTime(e.when), currency: e.country, title: eventTitleFr(e.title), impact: e.impact === 'High' ? 'rouge' : 'orange', forecast: e.forecast || '', previous: e.previous || '', theme: themeForEvent(e.title) }));
+        if (events.length) calendarCache = { fetchedAt: Date.now() - 6 * 3600 * 1000 + 30 * 60 * 1000, events, error: null };
+      } catch { /* pas d'instantané utilisable */ }
+    }
     // En cas d'échec (limite de requêtes du flux), on réessaie dans 2 minutes
     // au lieu d'attendre 6 heures, et on garde les anciennes annonces si on en a.
     calendarCache = { ...calendarCache, fetchedAt: Date.now() - 6 * 3600 * 1000 + 2 * 60 * 1000, error: calendarCache.events.length ? null : 'Calendrier en cours de chargement, réessaie dans une minute.' };
