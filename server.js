@@ -280,10 +280,12 @@ function publicUser(user) {
 function createSession(user, roomId, wantsHost) {
   const room = getRoom(roomId);
   let role = 'student';
+  const isDemo = String(user.id).startsWith('demo:');
   if (HOST_IDS.size) role = HOST_IDS.has(String(user.id)) ? 'host' : 'student';
-  else if (wantsHost || !room.hostId) role = 'host';
-  // Louis est toujours animateur, même s'il rejoint après un élève.
+  else if (isDemo && (wantsHost || !room.hostId)) role = 'host';
+  // Louis est le seul animateur côté Discord : les élèves ne voient aucun bouton de gestion.
   if (/^louis\b/i.test(user.name || '')) role = 'host';
+  else if (!isDemo) role = 'student';
   if (role === 'host') room.hostId = user.id;
 
   const token = crypto.randomBytes(32).toString('hex');
