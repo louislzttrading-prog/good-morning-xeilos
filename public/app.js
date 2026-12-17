@@ -167,7 +167,7 @@ function render() {
       };
     } else {
       const fmt = n => `${n > 0 ? '+' : ''}${n.toLocaleString('fr-FR')} $`;
-      const list = arr => arr.length ? `<ol>${arr.map(v => `<li class="with-avatar">${avatarHtml(v, 32)} ${escapeHtml(v.name)} <strong>${fmt(v.amount)}</strong></li>`).join('')}</ol>` : '<p class="calendar-note">Personne n’a partagé de montant pour le moment.</p>';
+      const list = arr => arr.length ? `<ol>${arr.map(v => `<li>${escapeHtml(v.name)} <strong>${fmt(v.amount)}</strong></li>`).join('')}</ol>` : '<p class="calendar-note">Personne n’a partagé de montant pour le moment.</p>';
       $('#pollResults').innerHTML = `
         <div class="poll-bars">
           ${state.poll.categories.map(c => { const pct = state.poll.total ? Math.round((c.count / total) * 100) : 0; return `<div class="poll-bar"><span>${escapeHtml(c.label)}</span><div class="bar"><i style="width:${pct}%"></i></div><strong>${pct} %</strong><small>${c.count} personne(s)</small></div>`; }).join('')}
