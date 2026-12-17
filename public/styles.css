@@ -170,3 +170,5 @@ footer { color: var(--muted); text-align: center; padding: 1rem; font-size: .88r
 .with-avatar { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .podium-row .avatar { border-width: 3px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .podium-row.rank-1 .avatar { border-color: #f59e0b; }
+
+[hidden] { display: none !important; }
