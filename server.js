@@ -104,7 +104,119 @@ const QUESTIONS = {
   ]
 };
 
-const POLL_CATEGORIES = ['Très bonne', 'Positive', 'Neutre / pas de trade', 'Négative', 'Journée difficile'];
+// Questions ajoutées le 17 décembre 2026 après le test avec Julie : les 54
+// questions d'origine sont le niveau 1 « Facile », celles-ci sont les niveaux
+// 2 « Intermédiaire » et 3 « Expert » (3 + 3 par thème).
+const EXTRA_QUESTIONS = {
+  inflation: [
+    { q: 'Le CPI mensuel sort à +0,4 % contre +0,2 % attendu, mais le taux annuel baisse. La lecture la plus juste ?', choices: ['Le rythme mensuel est plus chaud que prévu, l’annuel peut baisser par effet de base', 'L’inflation est forcément en train de disparaître', 'Le chiffre mensuel ne compte jamais', 'La banque centrale va baisser ses taux le jour même'], answer: 0, level: 2, explain: 'Effet de base : le taux annuel compare à un mois d’il y a un an. Un gros mois qui sort de la fenêtre fait baisser l’annuel même si le mois en cours est chaud.' },
+    { q: 'Le « breakeven » d’inflation à 10 ans monte de 2,1 % à 2,4 %. Ça signifie que…', choices: ['L’inflation réalisée vaudra exactement 2,4 %', 'Les prix ont augmenté de 2,4 % ce mois-ci', 'La Fed a relevé son objectif à 2,4 %', 'Le marché exige une compensation d’inflation moyenne plus élevée sur 10 ans'], answer: 3, level: 2, explain: 'Le breakeven est l’écart entre le rendement d’une obligation classique et celui d’une obligation indexée sur l’inflation : il reflète l’inflation moyenne anticipée par le marché.' },
+    { q: 'Pourquoi l’inflation PCE américaine est-elle souvent un peu plus basse que le CPI ?', choices: ['Parce qu’elle exclut le logement', 'Parce qu’elle est publiée par la Fed', 'Parce que ses pondérations diffèrent, avec moins de poids au logement et des effets de substitution', 'Parce qu’elle ne mesure que les prix de gros'], answer: 2, level: 2, explain: 'Le PCE, l’indice visé par la Fed (cible 2 %), pondère différemment : le logement pèse moins que dans le CPI et la substitution des consommateurs est mieux captée.' },
+    { q: 'Taux nominal à 4,5 %, inflation anticipée à 2,5 %. Si l’inflation anticipée tombe à 2 % sans que la banque centrale bouge, le taux réel…', choices: ['Baisse à 1,5 %', 'Reste à 2 %', 'Devient négatif', 'Monte à environ 2,5 % : la politique se durcit toute seule'], answer: 3, level: 3, explain: 'Taux réel ≈ taux nominal − inflation anticipée. Quand l’inflation reflue à taux nominal inchangé, le taux réel grimpe : c’est un durcissement passif, un argument pour baisser les taux.' },
+    { q: 'Pourquoi la composante « logement » du CPI réagit-elle avec des mois de retard au marché locatif ?', choices: ['Elle mesure les loyers des baux en cours, renouvelés progressivement, plus un loyer fictif des propriétaires', 'Elle est publiée une fois par an', 'Elle suit le prix des maisons neuves uniquement', 'Elle est fixée par la banque centrale'], answer: 0, level: 3, explain: 'Le « shelter » suit les loyers payés sur les baux existants et le loyer imputé aux propriétaires occupants : les nouveaux baux, plus réactifs, n’y entrent que lentement.' },
+    { q: 'À quoi servent la médiane du CPI et le « trimmed mean » publiés par certaines Fed régionales ?', choices: ['À remplacer le CPI officiel', 'À lire la tendance sous-jacente en écartant les variations extrêmes, à la hausse comme à la baisse', 'À mesurer uniquement l’énergie', 'À prévoir le prochain taux directeur'], answer: 1, level: 3, explain: 'Ces mesures retirent ou atténuent les postes qui bougent le plus fort dans les deux sens, pour mieux voir si la pression sur les prix est large ou concentrée.' }
+  ],
+  emploi: [
+    { q: 'Le taux de chômage baisse, mais le taux d’activité baisse aussi et l’emploi est stable. Interprétation la plus prudente ?', choices: ['Le marché du travail est en pleine surchauffe', 'Les salaires vont forcément accélérer', 'Une partie des gens sort de la population active, ce qui embellit le taux de chômage', 'Le NFP sera forcément énorme'], answer: 2, level: 2, explain: 'Le taux de chômage rapporte les chômeurs à la population active. Si des gens arrêtent de chercher, le taux baisse sans création d’emplois : on croise avec le taux d’activité et l’emploi total.' },
+    { q: 'Dans le JOLTS, le ratio offres d’emploi / chômeurs passe de 2,0 à 1,1. Ça suggère…', choices: ['Des embauches record garanties', 'Une pénurie de main-d’œuvre qui s’aggrave', 'Un chômage qui va doubler le mois suivant', 'Un marché du travail moins tendu, avec moins de pression pour augmenter les salaires'], answer: 3, level: 2, explain: 'Moins d’offres par chômeur = moins de concurrence entre employeurs pour recruter, donc en général moins de pression salariale. C’est un indicateur de tension, pas de niveau d’emploi.' },
+    { q: 'Pourquoi l’enquête ADP et le NFP peuvent-ils raconter des histoires différentes le même mois ?', choices: ['L’ADP mesure le chômage, le NFP les salaires', 'L’ADP vient des paies de ses clients du privé, le NFP d’une enquête statistique plus large incluant le public', 'Le NFP est publié par l’ADP', 'Ils mesurent exactement la même population'], answer: 1, level: 2, explain: 'ADP exploite les données de paie de ses entreprises clientes (privé uniquement) ; le Bureau of Labor Statistics enquête auprès des établissements, public compris. Méthodes et périmètres diffèrent.' },
+    { q: 'Le NFP (enquête établissements) est fort, mais l’enquête ménages montre un emploi en baisse. Une explication possible ?', choices: ['Une des deux enquêtes est forcément truquée', 'Le chômage va monter à coup sûr', 'L’enquête ménages ne compte que les fonctionnaires', 'Une personne avec deux emplois compte deux fois côté établissements, une fois côté ménages'], answer: 3, level: 3, explain: 'L’enquête établissements compte des postes, l’enquête ménages compte des personnes. Multi-emploi, travail indépendant et agriculteurs créent des écarts entre les deux lectures.' },
+    { q: 'La « règle de Sahm » signale historiquement un début de récession quand…', choices: ['Le NFP passe sous zéro un mois', 'La moyenne sur 3 mois du taux de chômage dépasse de 0,5 point son plus bas des 12 mois précédents', 'Les salaires dépassent 4 %', 'Les inscriptions au chômage dépassent 300 000 une semaine'], answer: 1, level: 3, explain: 'Inventée par Claudia Sahm, cette règle empirique repère le moment où le chômage commence à monter de façon auto-entretenue. C’est un signal historique, pas une certitude.' },
+    { q: 'Salaires en hausse de 4 %, productivité en hausse de 1,5 %. Les coûts unitaires du travail augmentent d’environ…', choices: ['5,5 %', '4 %', '2,5 %, ce qui reste proche d’une inflation de 2 % si les marges absorbent le reste', '0 %'], answer: 2, level: 3, explain: 'Coûts unitaires du travail ≈ rémunérations − productivité. Des salaires à 4 % peuvent coexister avec une inflation à 2 % si la productivité suit et/ou les marges se compriment.' }
+  ],
+  banque: [
+    { q: 'Le « dot plot » de la Fed, c’est…', choices: ['La promesse de la Fed sur ses prochains taux', 'Les projections individuelles des membres, conditionnelles à leurs prévisions économiques', 'Le vote officiel du FOMC', 'Le calendrier des prochaines réunions'], answer: 1, level: 2, explain: 'Chaque membre place un point pour le taux qu’il juge approprié fin d’année selon son scénario. La médiane fait les titres, mais ce n’est ni un vote ni un engagement.' },
+    { q: 'Quand une banque centrale fait du « quantitative tightening » (QT), elle…', choices: ['Achète massivement des obligations', 'Baisse son taux directeur à zéro', 'Laisse son bilan diminuer, ce qui retire des liquidités et peut peser sur les taux longs', 'Interdit les crédits immobiliers'], answer: 2, level: 2, explain: 'En ne réinvestissant pas ses obligations arrivées à échéance, elle réduit les réserves du système : l’inverse du QE, avec un effet surtout sur la liquidité et les taux longs.' },
+    { q: 'Une banque centrale « data dependent » veut dire qu’elle…', choices: ['A déjà décidé de toutes ses prochaines réunions', 'Suit uniquement le marché actions', 'Ne regarde qu’un seul indicateur', 'Décide selon les données qui arrivent, sans trajectoire pré-engagée'], answer: 3, level: 2, explain: 'Pas de pilote automatique : chaque réunion dépend de l’inflation, de l’emploi et de l’activité publiés entre-temps. D’où l’importance de chaque gros chiffre.' },
+    { q: 'Si le taux neutre réel (r*) est estimé à 1 % et la cible d’inflation à 2 %, le taux directeur « neutre » nominal serait autour de…', choices: ['1 %', '2 %', '3 %', '5 %'], answer: 2, level: 3, explain: 'Taux neutre nominal ≈ r* + inflation cible. Au-dessus, la politique freine ; en dessous, elle soutient. Le r* n’est pas observable, seulement estimé, et il bouge avec l’économie.' },
+    { q: 'Le contrôle de la courbe des taux, pratiqué un temps par la Banque du Japon, consistait à…', choices: ['Plafonner le rendement des obligations à 10 ans en achetant autant de titres que nécessaire', 'Fixer le cours du yen', 'Interdire les obligations d’État', 'Aligner ses taux sur ceux de la Fed'], answer: 0, level: 3, explain: 'La BoJ s’engageait à acheter des JGB 10 ans pour empêcher leur rendement de dépasser un plafond : une façon de piloter les taux longs directement, au prix d’un bilan qui gonfle.' },
+    { q: 'Pourquoi les banquiers centraux parlent-ils de « délais longs et variables » ?', choices: ['Parce que leurs réunions sont espacées', 'Parce que l’effet d’un changement de taux sur l’économie réelle met des trimestres à se diffuser, de façon incertaine', 'Parce que les données arrivent en retard', 'Parce que les marchés réagissent lentement'], answer: 1, level: 3, explain: 'Crédit, immobilier, investissement, change : la transmission prend du temps. Serrer trop longtemps en attendant l’effet visible, c’est risquer d’en faire trop.' }
+  ],
+  pmi: [
+    { q: 'Dans un PMI, les nouvelles commandes montent mais les stocks de produits finis montent aussi. Lecture possible ?', choices: ['Le PMI composite vaudra 50', 'C’est un signal de récession certaine', 'Les prix vont forcément baisser', 'La demande future semble soutenue, mais les entreprises ont peut-être trop produit'], answer: 3, level: 2, explain: 'On lit les sous-indices ensemble : commandes = demande à venir, stocks en hausse = production qui n’a pas trouvé preneur ou anticipation. Le ratio commandes/stocks est un classique des analystes.' },
+    { q: 'PMI : prix des intrants en forte hausse, emploi en baisse. Le mot qui décrit ce mélange ?', choices: ['Déflation', 'Pression de type stagflationniste : coûts qui montent, activité qui faiblit', 'Surchauffe de la demande', 'Reprise en V'], answer: 1, level: 2, explain: 'Coûts en hausse et embauches en recul compressent les marges : les entreprises paient plus cher sans pouvoir forcément répercuter. C’est le pire mélange pour une banque centrale.' },
+    { q: 'Le PMI composite d’un pays développé est en général dominé par…', choices: ['L’agriculture', 'La construction uniquement', 'Les exportations de matières premières', 'Les services, qui pèsent beaucoup plus lourd que l’industrie dans le PIB'], answer: 3, level: 2, explain: 'Le composite pondère manufacturier et services selon leur poids dans l’économie : dans les pays développés, les services dominent largement.' },
+    { q: 'Dans l’enquête PMI, 60 % des entreprises disent « en hausse », 30 % « stable », 10 % « en baisse ». L’indice de diffusion vaut…', choices: ['60', '50', '90', '75'], answer: 3, level: 3, explain: 'Indice = % en hausse + la moitié des % stables, soit 60 + 15 = 75. Il mesure l’ampleur du mouvement entre entreprises, pas son intensité en pourcentage de production.' },
+    { q: 'Dans l’ISM manufacturier américain, le sous-indice des délais de livraison est « inversé » parce que…', choices: ['Des délais qui s’allongent signalaient historiquement une demande forte qui sature les fournisseurs', 'Les délais sont mesurés en jours ouvrés', 'Il concerne uniquement les importations', 'Il est publié avec un mois de retard'], answer: 0, level: 3, explain: 'En temps normal, des fournisseurs débordés = carnets pleins. Pendant les ruptures d’approvisionnement, le signal s’est brouillé : des délais longs venaient de l’offre, pas de la demande.' },
+    { q: 'Un PMI à 55 signifie-t-il que la production augmente de 5 % ?', choices: ['Oui, c’est sa définition', 'Oui, mais seulement pour les services', 'Non : il dit que davantage d’entreprises progressent, sans mesurer de combien', 'Non, il mesure l’inflation à 5 %'], answer: 2, level: 3, explain: 'C’est un indice de diffusion : il compte des directions, pas des magnitudes. Un PMI à 55 avec de petites hausses partout peut coexister avec une croissance modeste.' }
+  ],
+  chomage: [
+    { q: 'Les inscriptions initiales au chômage sont stables, mais les inscriptions continues (continuing claims) montent. Ça suggère plutôt…', choices: ['Des licenciements massifs en cours', 'Des chômeurs qui mettent plus longtemps à retrouver un emploi : les embauches ralentissent', 'Une baisse du taux de chômage assurée', 'Un bug statistique'], answer: 1, level: 2, explain: 'Initiales = entrées au chômage, continues = personnes toujours indemnisées. Si les secondes montent sans les premières, le problème est la sortie : on recrute moins vite.' },
+    { q: 'Le taux U-6 américain est plus élevé que le taux de chômage officiel U-3 parce qu’il inclut aussi…', choices: ['Les retraités', 'Les étudiants à temps plein', 'Les personnes découragées et le temps partiel subi', 'Les travailleurs étrangers uniquement'], answer: 2, level: 2, explain: 'U-6 est la mesure large du sous-emploi : chômeurs officiels + personnes marginalement attachées au marché du travail + temps partiel pour raisons économiques.' },
+    { q: 'Pourquoi les inscriptions au chômage sont-elles corrigées des variations saisonnières ?', choices: ['Pour lisser les effets prévisibles du calendrier, comme les fêtes ou la météo habituelle', 'Pour cacher les hausses', 'Parce que les États publient à des dates différentes', 'Pour les aligner sur le NFP'], answer: 0, level: 2, explain: 'Emplois saisonniers, jours fériés, rentrée scolaire : ces mouvements reviennent chaque année. La correction aide à voir le signal de fond, mais elle peut créer des surprises autour des fêtes.' },
+    { q: 'Sur la courbe de Beveridge, un déplacement vers l’extérieur (plus de chômage à offres égales) évoque…', choices: ['Un marché du travail plus efficace', 'Une baisse des salaires', 'Une hausse de la productivité', 'Un problème d’appariement : compétences ou zones qui ne correspondent plus aux offres'], answer: 3, level: 3, explain: 'La courbe relie offres vacantes et chômage. Quand elle se déplace vers l’extérieur, employeurs et chômeurs se trouvent moins bien : inadéquation de compétences, de secteur ou de géographie.' },
+    { q: 'Le taux de chômage peut monter même avec des créations d’emplois positives si…', choices: ['Davantage de personnes entrent ou reviennent dans la population active que d’emplois créés', 'Les salaires baissent', 'Le NFP est révisé', 'Les entreprises embauchent à temps partiel'], answer: 0, level: 3, explain: 'Des gens qui recommencent à chercher un emploi deviennent « chômeurs » au sens statistique avant de trouver. C’est parfois un signe de confiance, pas de dégradation.' },
+    { q: 'Pourquoi les jobless claims ne comptent-ils pas tous les chômeurs ?', choices: ['Ils ne concernent que New York', 'Tous les chômeurs ne sont pas éligibles ou ne demandent pas d’allocations', 'Ils excluent les plus de 50 ans', 'Ils sont publiés par les entreprises'], answer: 1, level: 3, explain: 'Droits épuisés, démission, indépendants, jeunes entrants : une partie des sans-emploi ne passe jamais par l’assurance chômage. Les claims mesurent un flux administratif, pas tout le chômage.' }
+  ],
+  devises: [
+    { q: 'Le « carry trade » sur les devises consiste à…', choices: ['Acheter la devise au taux le plus bas', 'Suivre uniquement le dollar', 'Éviter toute exposition au change', 'Emprunter dans une devise à taux faible pour placer dans une devise à taux élevé, en acceptant le risque de change'], answer: 3, level: 2, explain: 'On encaisse l’écart de taux, mais une baisse de la devise d’investissement peut effacer des mois de carry en quelques jours : c’est un pari sur la stabilité du change.' },
+    { q: 'Dans l’indice dollar (DXY), la devise qui pèse le plus lourd est…', choices: ['Le yen', 'La livre sterling', 'L’euro, avec plus de la moitié du panier', 'Le dollar canadien'], answer: 2, level: 2, explain: 'L’euro représente environ 58 % du DXY : quand l’euro monte, l’indice dollar baisse mécaniquement, même si le dollar tient face aux autres devises.' },
+    { q: 'Le taux de change effectif réel d’une devise tient compte…', choices: ['Uniquement du cours spot', 'Des réserves de la banque centrale', 'Du prix de l’or', 'Des partenaires commerciaux et des écarts d’inflation'], answer: 3, level: 2, explain: 'Il pondère les devises des partenaires et corrige des prix relatifs : il dit si la compétitivité-prix d’un pays s’améliore ou se dégrade, au-delà d’une seule paire.' },
+    { q: 'Selon la parité des taux couverte, une devise dont les taux sont plus élevés que ceux du dollar se négocie à terme (forward)…', choices: ['En décote par rapport au spot', 'En prime par rapport au spot', 'Exactement au spot', 'Sans rapport avec les taux'], answer: 0, level: 3, explain: 'Le forward intègre l’écart de taux : la devise à haut rendement vaut moins cher à terme, sinon il existerait un arbitrage sans risque. Le carry n’est donc pas un repas gratuit une fois couvert.' },
+    { q: 'Un pays importateur net de pétrole voit le baril flamber durablement. Effet typique sur sa devise, toutes choses égales par ailleurs ?', choices: ['Appréciation, car il exporte plus', 'Pression baissière : sa facture d’importations gonfle, ses termes de l’échange se dégradent', 'Aucun effet possible', 'Elle devient monnaie de réserve'], answer: 1, level: 3, explain: 'Les termes de l’échange comparent prix des exportations et des importations. Un choc pétrolier les dégrade pour un importateur, ce qui pèse souvent sur sa devise.' },
+    { q: 'Une intervention de change « stérilisée » par une banque centrale signifie qu’elle…', choices: ['Laisse la masse monétaire changer librement', 'Interdit les transactions en devises', 'Compense l’effet de son intervention sur la liquidité domestique par des opérations inverses', 'Fixe définitivement le taux de change'], answer: 2, level: 3, explain: 'Elle achète ou vend des devises pour influencer le cours, puis neutralise l’impact sur ses taux domestiques via le marché monétaire : signal sans changement de politique monétaire.' }
+  ],
+  indices: [
+    { q: 'Dans un indice pondéré par la capitalisation, si les 5 plus grosses valeurs pèsent 25 % et montent de 4 % pendant que le reste est stable, l’indice monte d’environ…', choices: ['4 %', '1 %', '0,2 %', '20 %'], answer: 1, level: 2, explain: '25 % × 4 % = 1 point d’indice. C’est la concentration : quelques très grosses valeurs peuvent porter ou plomber tout l’indice pendant que la majorité des titres ne bouge pas.' },
+    { q: 'Le prix d’un future sur indice diffère légèrement de l’indice au comptant à cause…', choices: ['Des dividendes attendus et du coût de financement jusqu’à l’échéance', 'D’une erreur de cotation', 'Du fuseau horaire', 'Des frais de courtage'], answer: 0, level: 2, explain: 'C’est la « juste valeur » : financer l’achat des actions coûte les taux, mais on touche les dividendes. L’écart se referme à l’échéance.' },
+    { q: 'Le VIX mesure…', choices: ['Le sens probable du S&P 500', 'Le niveau de l’indice', 'La volatilité implicite des options sur le S&P 500 à environ 30 jours', 'Le volume d’échanges'], answer: 2, level: 2, explain: 'Il est calculé à partir des prix d’options : il dit combien le marché paie pour se protéger, pas dans quel sens il va aller. Il monte en général quand les actions baissent.' },
+    { q: 'Le rendement bénéficiaire (earnings yield) d’un indice à PER 20 est de…', choices: ['20 %', '2 %', '10 %', '5 %'], answer: 3, level: 3, explain: 'Earnings yield = bénéfice / prix = inverse du PER, soit 1/20 = 5 %. On le compare souvent au rendement obligataire pour juger, grossièrement, l’attrait relatif des actions.' },
+    { q: 'L’indice fait un nouveau plus haut, mais le nombre de valeurs en hausse (la « breadth ») diminue depuis des semaines. Lecture classique ?', choices: ['La hausse repose sur de moins en moins de valeurs : signal de fragilité à surveiller', 'C’est impossible statistiquement', 'Toutes les valeurs vont monter ensuite', 'La volatilité va forcément chuter'], answer: 0, level: 3, explain: 'La breadth mesure la participation. Un indice porté par quelques poids lourds pendant que le reste décroche est plus vulnérable si ces leaders faiblissent.' },
+    { q: 'Le Dow Jones étant pondéré par les prix, une division du nominal (split) d’une de ses valeurs…', choices: ['Fait chuter l’indice mécaniquement', 'Est neutralisée par un ajustement du diviseur de l’indice', 'Double le poids de la valeur', 'N’est pas autorisée'], answer: 1, level: 3, explain: 'Le diviseur est ajusté pour que l’opération technique ne change pas le niveau de l’indice. En revanche, le poids futur de la valeur dans le Dow diminue, puisque son prix unitaire baisse.' }
+  ],
+  risque: [
+    { q: 'Après une baisse de 20 % du capital, quel gain faut-il pour revenir au point de départ ?', choices: ['20 %', '25 %', '16 %', '40 %'], answer: 1, level: 2, explain: 'De 100 à 80, il faut regagner 20 sur une base de 80, soit +25 %. C’est l’asymétrie des pertes : plus le drawdown est profond, plus la remontée exigée est raide.' },
+    { q: 'Trois positions différentes mais toutes liées au dollar, dans le même sens. Le risque principal ?', choices: ['Elles se compensent toujours', 'Le spread triple', 'La corrélation : un seul événement dollar peut les faire perdre toutes en même temps', 'Elles ferment à des heures différentes'], answer: 2, level: 2, explain: 'Multiplier les lignes ne diversifie pas si le facteur commun est le même. Le risque total se juge sur l’exposition au facteur, pas sur le nombre de positions.' },
+    { q: 'Un stop loss ne garantit pas le prix de sortie exact surtout quand…', choices: ['Le marché est calme', 'Le prix saute par-dessus le stop sur une annonce ou un gap, avec peu de liquidité', 'La position est petite', 'Le stop est loin du prix'], answer: 1, level: 2, explain: 'Un stop devient un ordre au marché quand il est touché : en cas de saut de prix, l’exécution se fait au premier prix disponible, parfois bien au-delà. C’est le slippage.' },
+    { q: 'Stratégie : 40 % de trades gagnants, gain moyen 2R, perte moyenne 1R. L’espérance par trade vaut…', choices: ['−0,2R', '0R', '+0,2R', '+0,8R'], answer: 2, level: 3, explain: 'Espérance = 0,4 × 2R − 0,6 × 1R = +0,2R. Un taux de réussite faible peut être rentable si les gains sont nettement plus gros que les pertes.' },
+    { q: 'Pourquoi beaucoup de praticiens utilisent-ils une fraction du « Kelly » plutôt que le Kelly complet ?', choices: ['Le Kelly ne marche que sur les actions', 'Le Kelly complet est interdit', 'La fraction augmente l’espérance', 'Le Kelly complet maximise la croissance théorique mais avec des drawdowns très violents et une forte sensibilité aux erreurs d’estimation'], answer: 3, level: 3, explain: 'Kelly suppose des probabilités connues exactement. En pratique on les estime mal : parier une fraction réduit fortement la volatilité du capital pour une perte de croissance modérée.' },
+    { q: 'Deux stratégies ont le même rendement annuel, mais l’une avec deux fois plus de volatilité. Son ratio de Sharpe est…', choices: ['Deux fois plus élevé', 'Identique', 'Environ deux fois plus faible', 'Impossible à calculer'], answer: 2, level: 3, explain: 'Sharpe = rendement excédentaire / volatilité. À rendement égal, plus de secousses pour le même résultat = moins bon ratio, et un parcours plus dur à tenir.' }
+  ],
+  calme: [
+    { q: 'Le chevauchement des sessions de Londres et New York, en début d’après-midi heure de Paris, se caractérise souvent par…', choices: ['Les spreads les plus larges de la journée', 'La liquidité la plus élevée et des mouvements plus francs', 'La fermeture des marchés de devises', 'L’absence d’annonces'], answer: 1, level: 2, explain: 'Quand l’Europe et les États-Unis sont ouverts en même temps, les flux sont au maximum : spreads serrés, mais aussi les grosses annonces US à 14h30.' },
+    { q: 'Sur un calendrier économique, la colonne « précédent » a été révisée à la baisse le jour d’une publication. Pourquoi le marché y prête-t-il attention ?', choices: ['La révision change le point de départ de la tendance et peut contredire le titre du jour', 'Elle modifie le consensus', 'Elle annule la publication', 'Elle ne concerne que les traders débutants'], answer: 0, level: 2, explain: 'Un chiffre du mois en ligne avec les attentes, mais un mois précédent révisé en forte baisse, raconte une dynamique plus faible que le titre ne le suggère.' },
+    { q: 'Le rendement d’une obligation d’État monte de 4,0 % à 4,3 %. Le prix de l’obligation…', choices: ['Monte aussi', 'Reste identique', 'Baisse', 'Devient négatif'], answer: 2, level: 2, explain: 'Prix et rendement varient en sens inverse : les coupons fixes valent moins quand les nouvelles émissions rapportent davantage. C’est la relation de base du marché obligataire.' },
+    { q: 'En période de stress aigu, les corrélations entre actifs « diversifiés » ont tendance à…', choices: ['Tomber à zéro', 'Devenir négatives', 'Rester exactement stables', 'Monter : beaucoup d’actifs baissent ensemble quand tout le monde cherche des liquidités'], answer: 3, level: 3, explain: 'La diversification marche le moins bien quand on en a le plus besoin : en crise, les investisseurs vendent ce qu’ils peuvent, pas seulement ce qu’ils veulent.' },
+    { q: 'Un ordre au marché de très grande taille sur un carnet peu profond provoque surtout…', choices: ['Un impact de prix : il consomme les niveaux du carnet et dégrade son propre prix moyen d’exécution', 'Un meilleur prix garanti', 'Une baisse du spread', 'Aucun effet'], answer: 0, level: 3, explain: 'La liquidité affichée à chaque prix est limitée. Un gros ordre « mange » plusieurs niveaux : c’est pour ça que l’exécution se découpe ou utilise des ordres limités.' },
+    { q: 'Le « quadruple witching » trimestriel aux États-Unis, c’est…', choices: ['Une décision de la Fed', 'L’expiration simultanée de plusieurs types d’options et de futures, avec des volumes et une volatilité souvent élevés', 'La publication du PIB', 'Un jour férié boursier'], answer: 1, level: 3, explain: 'Le troisième vendredi de mars, juin, septembre et décembre, options sur actions et indices et futures expirent ensemble : dénouements et couvertures peuvent amplifier les mouvements, surtout en clôture.' }
+  ]
+};
+for (const [theme, list] of Object.entries(EXTRA_QUESTIONS)) QUESTIONS[theme].push(...list);
+
+const LEVELS = {
+  1: { label: 'Facile', points: 100 },
+  2: { label: 'Intermédiaire', points: 200 },
+  3: { label: 'Expert', points: 300 }
+};
+const DIFFICULTIES = {
+  facile: { label: 'Facile', levels: [1] },
+  intermediaire: { label: 'Intermédiaire', levels: [2] },
+  expert: { label: 'Expert', levels: [3] },
+  mixte: { label: 'Mixte', levels: [1, 2, 3] }
+};
+function questionLevel(question) { return question.level || 1; }
+function filteredQuestions(room) {
+  const levels = (DIFFICULTIES[room.difficulty] || DIFFICULTIES.mixte).levels;
+  return QUESTIONS[room.theme].filter(q => levels.includes(questionLevel(q)));
+}
+function currentQuestion(room) {
+  const list = filteredQuestions(room);
+  return list[Math.min(room.questionIndex, list.length - 1)] || null;
+}
+function resetQuestion(room) {
+  room.questionIndex = 0;
+  room.phase = 'idle';
+  room.answers.clear();
+  room.deadline = null;
+  room.scored = false;
+}
+
+// Le dernier choix du sondage s'adapte au mode : « Journée difficile » pour la
+// veille, « Semaine difficile » pour le bilan du vendredi.
+function pollCategories(mode) {
+  return ['Très bonne', 'Positive', 'Neutre / pas de trade', 'Négative', mode === 'week' ? 'Semaine difficile' : 'Journée difficile'];
+}
+const POLL_CATEGORY_COUNT = 5;
 
 // Annonces économiques du jour (Forex Factory, flux hebdomadaire public).
 // On ne garde que l'orange (Medium) et le rouge (High), heures de Paris.
@@ -258,6 +370,7 @@ function getRoom(roomId) {
     rooms.set(id, {
       id,
       theme: 'inflation',
+      difficulty: 'mixte',
       announcement: '',
       questionIndex: 0,
       phase: 'idle', // idle | question | revealed | poll
@@ -322,14 +435,15 @@ function leaderboard(demo) {
 
 function scoreRoom(room) {
   if (room.phase === 'question' && !room.scored) {
-    const question = QUESTIONS[room.theme][room.questionIndex];
+    const question = currentQuestion(room);
+    const points = LEVELS[questionLevel(question)].points;
     for (const [userId, choice] of room.answers.entries()) {
       const known = [...sessions.values()].find(s2 => s2.user.id === userId);
       const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:') };
       entry.answered = (entry.answered || 0) + 1;
       if (choice === question.answer) {
         entry.correct = (entry.correct || 0) + 1;
-        entry.points = (entry.points || 0) + 100;
+        entry.points = (entry.points || 0) + points;
       }
       entry.lastSeen = new Date().toISOString();
       store.users[userId] = entry;
@@ -341,7 +455,7 @@ function scoreRoom(room) {
         rec.name = entry.name;
         if (entry.avatar) rec.avatar = entry.avatar;
         rec.answered += 1;
-        if (choice === question.answer) { rec.correct += 1; rec.points += 100; }
+        if (choice === question.answer) { rec.correct += 1; rec.points += points; }
         bucket[key][userId] = rec;
       }
     }
@@ -355,7 +469,8 @@ function scoreRoom(room) {
 function stateFor(req) {
   const room = req.room;
   if (room.phase === 'question' && room.deadline && Date.now() > room.deadline + 3000) scoreRoom(room);
-  const question = QUESTIONS[room.theme][room.questionIndex] || null;
+  const questionList = filteredQuestions(room);
+  const question = currentQuestion(room);
   const answerCounts = [0, 0, 0, 0];
   for (const choice of room.answers.values()) answerCounts[choice]++;
   const votes = [...room.pollVotes.entries()].map(([userId, v]) => {
@@ -363,7 +478,7 @@ function stateFor(req) {
     const known = [...sessions.values()].find(s2 => s2.user.id === userId);
     return { name: store.users[userId]?.name || known?.user.name || 'Élève', avatar: store.users[userId]?.avatar || known?.user.avatar || null, choice: vote.choice, amount: vote.amount };
   });
-  const pollCounts = POLL_CATEGORIES.map((label, i) => ({
+  const pollCounts = pollCategories(room.pollMode).map((label, i) => ({
     label,
     count: votes.filter(v => v.choice === i).length
   }));
@@ -379,13 +494,18 @@ function stateFor(req) {
     me: { ...publicUser(req.session.user), role: req.session.role },
     themes: THEMES,
     theme: room.theme,
+    difficulties: Object.fromEntries(Object.entries(DIFFICULTIES).map(([key, d]) => [key, { label: d.label }])),
+    difficulty: room.difficulty,
     announcement: room.announcement,
     phase: room.phase,
-    questionIndex: room.questionIndex,
-    questionTotal: QUESTIONS[room.theme].length,
+    questionIndex: Math.min(room.questionIndex, Math.max(questionList.length - 1, 0)),
+    questionTotal: questionList.length,
     question: question ? {
       text: question.q,
       choices: question.choices,
+      level: questionLevel(question),
+      levelLabel: LEVELS[questionLevel(question)].label,
+      points: LEVELS[questionLevel(question)].points,
       ...(room.phase === 'revealed' ? { answer: question.answer, explain: question.explain } : {})
     } : null,
     deadline: room.deadline,
@@ -486,13 +606,13 @@ app.post('/api/poll/vote', auth, (req, res) => {
   const room = req.room;
   const choice = Number(req.body?.choice);
   if (!room.pollOpen) return res.status(409).json({ error: 'Le sondage n’est pas ouvert.' });
-  if (!Number.isInteger(choice) || choice < 0 || choice >= POLL_CATEGORIES.length) return res.status(400).json({ error: 'Choix invalide.' });
+  if (!Number.isInteger(choice) || choice < 0 || choice >= POLL_CATEGORY_COUNT) return res.status(400).json({ error: 'Choix invalide.' });
   let amount = req.body?.amount === null || req.body?.amount === undefined || req.body?.amount === '' ? null : Number(req.body.amount);
   if (amount !== null && (!Number.isFinite(amount) || Math.abs(amount) > 1000000)) return res.status(400).json({ error: 'Montant invalide.' });
   if (amount !== null) amount = Math.round(amount * 100) / 100;
   room.pollVotes.set(req.session.user.id, { choice, amount });
   const key = `${new Date().toISOString().slice(0, 10)}:${room.pollMode}`;
-  store.polls[key] = POLL_CATEGORIES.map((label, i) => ({ label, count: [...room.pollVotes.values()].filter(v => (typeof v === 'number' ? v : v.choice) === i).length }));
+  store.polls[key] = pollCategories(room.pollMode).map((label, i) => ({ label, count: [...room.pollVotes.values()].filter(v => (typeof v === 'number' ? v : v.choice) === i).length }));
   saveStore();
   res.json(stateFor(req));
 });
@@ -505,11 +625,12 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     const theme = String(req.body?.theme || '');
     if (!QUESTIONS[theme]) return res.status(400).json({ error: 'Thème inconnu.' });
     room.theme = theme;
-    room.questionIndex = 0;
-    room.phase = 'idle';
-    room.answers.clear();
-    room.deadline = null;
-    room.scored = false;
+    resetQuestion(room);
+  } else if (action === 'setDifficulty') {
+    const difficulty = String(req.body?.difficulty || '');
+    if (!DIFFICULTIES[difficulty]) return res.status(400).json({ error: 'Difficulté inconnue.' });
+    room.difficulty = difficulty;
+    resetQuestion(room);
   } else if (action === 'setAnnouncement') {
     room.announcement = String(req.body?.announcement || '').trim().slice(0, 140);
   } else if (action === 'startQuestion') {
@@ -520,7 +641,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
   } else if (action === 'reveal') {
     scoreRoom(room);
   } else if (action === 'nextQuestion') {
-    if (room.questionIndex < QUESTIONS[room.theme].length - 1) room.questionIndex++;
+    if (room.questionIndex < filteredQuestions(room).length - 1) room.questionIndex++;
     else room.questionIndex = 0;
     room.phase = 'idle';
     room.answers.clear();
@@ -564,7 +685,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     const ev = calendarCache.events[Number(req.body?.index)];
     if (ev) {
       room.announcement = `${ev.title} (${ev.currency}) à ${ev.time}${ev.forecast ? ` · attendu ${ev.forecast}` : ''}${ev.previous ? ` · précédent ${ev.previous}` : ''}`.slice(0, 140);
-      if (QUESTIONS[ev.theme]) { room.theme = ev.theme; room.questionIndex = 0; room.phase = 'idle'; room.answers.clear(); room.deadline = null; room.scored = false; }
+      if (QUESTIONS[ev.theme]) { room.theme = ev.theme; resetQuestion(room); }
     }
   } else {
     return res.status(400).json({ error: 'Action inconnue.' });
