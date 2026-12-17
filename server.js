@@ -273,6 +273,7 @@ function createSession(user, roomId, wantsHost) {
   sessions.set(token, { user, roomId: room.id, role, lastSeen: Date.now() });
   if (!store.users[user.id]) store.users[user.id] = { name: user.name, points: 0, answered: 0, correct: 0, demo: String(user.id).startsWith('demo:'), lastSeen: new Date().toISOString() };
   store.users[user.id].name = user.name;
+  if (user.avatar) store.users[user.id].avatar = user.avatar;
   store.users[user.id].lastSeen = new Date().toISOString();
   saveStore();
   return { token, role, roomId: room.id, user: publicUser(user) };
@@ -295,7 +296,7 @@ function hostOnly(req, res, next) {
 function leaderboard(demo) {
   return Object.entries(store.users)
     .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === Boolean(demo))
-    .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, answered: u.answered || 0, correct: u.correct || 0 }))
+    .map(([id, u]) => ({ id, name: u.name, avatar: u.avatar || null, points: u.points || 0, answered: u.answered || 0, correct: u.correct || 0 }))
     .sort((a, b) => b.points - a.points || b.correct - a.correct || a.name.localeCompare(b.name))
     .slice(0, 20);
 }
@@ -319,6 +320,7 @@ function scoreRoom(room) {
         bucket[key] = bucket[key] || {};
         const rec = bucket[key][userId] || { name: entry.name, points: 0, correct: 0, answered: 0, demo: entry.demo };
         rec.name = entry.name;
+        if (entry.avatar) rec.avatar = entry.avatar;
         rec.answered += 1;
         if (choice === question.answer) { rec.correct += 1; rec.points += 100; }
         bucket[key][userId] = rec;
@@ -340,7 +342,7 @@ function stateFor(req) {
   const votes = [...room.pollVotes.entries()].map(([userId, v]) => {
     const vote = typeof v === 'number' ? { choice: v, amount: null } : v;
     const known = [...sessions.values()].find(s2 => s2.user.id === userId);
-    return { name: store.users[userId]?.name || known?.user.name || 'Élève', choice: vote.choice, amount: vote.amount };
+    return { name: store.users[userId]?.name || known?.user.name || 'Élève', avatar: store.users[userId]?.avatar || known?.user.avatar || null, choice: vote.choice, amount: vote.amount };
   });
   const pollCounts = POLL_CATEGORIES.map((label, i) => ({
     label,
@@ -386,7 +388,7 @@ function stateFor(req) {
       const demo = String(req.session.user.id).startsWith('demo:');
       const top = bucket => Object.entries(bucket || {})
         .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === demo)
-        .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
+        .map(([id, u]) => ({ id, name: u.name, avatar: u.avatar || store.users[id]?.avatar || null, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
         .sort((a, b) => b.points - a.points || b.correct - a.correct)
         .slice(0, 3);
       return { today: top(store.daily?.[parisDay(new Date())]), month: top(store.monthly?.[parisDay(new Date()).slice(0, 7)]) };
@@ -437,7 +439,7 @@ app.post('/api/auth/discord', async (req, res) => {
     const user = {
       id: String(discordUser.id),
       name: discordUser.global_name || discordUser.username || 'Élève',
-      avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=64` : null
+      avatar: discordUser.avatar ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=256` : null
     };
     const session = createSession(user, req.body?.roomId || 'discord', Boolean(req.body?.host));
     // access_token renvoyé uniquement pour sdk.commands.authenticate(), jamais stocké.
