@@ -16,3 +16,5 @@ services:
         value: "true"
       - key: WEB_HOST_CODE
         sync: false
+      - key: BOT_API_KEY
+        sync: false

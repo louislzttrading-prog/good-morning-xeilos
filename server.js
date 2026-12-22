@@ -15,6 +15,9 @@ const ALLOW_DEMO = String(process.env.ALLOW_DEMO || 'true').toLowerCase() !== 'f
 // Mode web autonome (salons de conférence Discord : pas d'Activités possibles).
 // Code animateur uniquement via variable d'environnement, jamais dans le dépôt.
 const WEB_HOST_CODE = process.env.WEB_HOST_CODE || '';
+// Clef API du bot Python Discord (variable d'environnement des deux côtés,
+// jamais dans le dépôt). Sans elle, les endpoints /api/bot/* refusent tout.
+const BOT_API_KEY = process.env.BOT_API_KEY || '';
 const WEB_ROOM_ID = 'web';
 const SCORES_FILE = path.join(__dirname, 'data', 'scores.json');
 
@@ -213,6 +216,7 @@ function resetQuestion(room) {
   room.questionIndex = 0;
   room.phase = 'idle';
   room.answers.clear();
+  room.answerNames?.clear();
   room.deadline = null;
   room.scored = false;
 }
@@ -351,7 +355,7 @@ refreshCalendar();
 setInterval(() => refreshCalendar(), 60 * 1000).unref?.();
 
 
-let store = { users: {}, polls: {}, daily: {}, monthly: {} };
+let store = { users: {}, polls: {}, daily: {}, monthly: {}, archives: {}, champions: {}, lastResetMonth: null };
 try {
   store = { ...store, ...JSON.parse(await fs.readFile(SCORES_FILE, 'utf8')) };
 } catch { /* premier lancement */ }
@@ -392,10 +396,12 @@ function getRoom(roomId) {
       phase: 'idle', // idle | question | revealed | poll
       deadline: null,
       answers: new Map(),
+      answerNames: new Map(), // userId -> slug du pseudo, anti-doublon web + bot
       scored: false,
       pollMode: new Date().getDay() === 5 ? 'week' : 'yesterday',
       pollOpen: false,
       pollVotes: new Map(),
+      pollNames: new Map(),
       hostId: null
     });
   }
@@ -460,6 +466,48 @@ function leaderboard(kind) {
     .slice(0, 20);
 }
 
+// Slug de pseudo : sert d'identité de rapprochement entre le web (pseudo tapé)
+// et le bot Discord (pseudo du compte). Première réponse compte, web ou bot.
+function slugify(name) {
+  return String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+// Reset mensuel des scores (demande du modo) : on archive le classement du
+// mois écoulé et ses champions, puis on remet le tableau web/bot à zéro.
+// L'historique des champions n'est jamais effacé.
+function archiveAndResetMonth(monthKey) {
+  const bucket = store.monthly?.[monthKey] || {};
+  const rows = Object.entries(bucket)
+    .filter(([id, u]) => userKind(id, u) === 'web')
+    .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
+    .sort((a, b) => b.points - a.points || b.correct - a.correct);
+  store.archives = store.archives || {};
+  store.champions = store.champions || {};
+  if (rows.length && !store.archives[monthKey]) {
+    store.archives[monthKey] = { archivedAt: new Date().toISOString(), rows };
+    store.champions[monthKey] = rows.slice(0, 3);
+  }
+  if (store.monthly) delete store.monthly[monthKey];
+  for (const [id, u] of Object.entries(store.users)) {
+    if (userKind(id, u) === 'web') { u.points = 0; u.answered = 0; u.correct = 0; }
+  }
+  store.lastResetMonth = parisDay(new Date()).slice(0, 7);
+  saveStore();
+  return { month: monthKey, champions: store.champions[monthKey] || [] };
+}
+function ensureMonthlyReset() {
+  const current = parisDay(new Date()).slice(0, 7);
+  if (!store.lastResetMonth) { store.lastResetMonth = current; saveStore(); return; }
+  if (store.lastResetMonth < current) {
+    // Mois écoulé(s) : archive puis reset, même si le serveur dormait le 1er.
+    const stale = Object.keys(store.monthly || {}).filter(k => k < current).sort();
+    if (stale.length) stale.forEach(k => archiveAndResetMonth(k));
+    else archiveAndResetMonth(store.lastResetMonth);
+    store.lastResetMonth = current;
+    saveStore();
+  }
+}
+
 function scoreRoom(room) {
   if (room.phase === 'question' && !room.scored) {
     const question = currentQuestion(room);
@@ -494,6 +542,7 @@ function scoreRoom(room) {
 }
 
 function stateFor(req) {
+  ensureMonthlyReset();
   const room = req.room;
   if (room.phase === 'question' && room.deadline && Date.now() > room.deadline + 3000) scoreRoom(room);
   const questionList = filteredQuestions(room);
@@ -562,6 +611,7 @@ function stateFor(req) {
         .slice(0, 3);
       return { today: top(store.daily?.[parisDay(new Date())]), month: top(store.monthly?.[parisDay(new Date()).slice(0, 7)]) };
     })(),
+    champions: store.champions || {},
     leaderboard: leaderboard(userKind(req.session.user.id)), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
   };
 }
@@ -590,7 +640,7 @@ function hostCodeOk(code) {
 app.post('/api/auth/web', (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 40);
   if (!name) return res.status(400).json({ error: 'Tape ton pseudo Discord pour entrer.' });
-  const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slug = slugify(name);
   if (!slug) return res.status(400).json({ error: 'Pseudo illisible, réessaie avec des lettres ou des chiffres.' });
   const wantsHost = Boolean(req.body?.host);
   let role = 'student';
@@ -695,7 +745,10 @@ app.post('/api/answer', auth, (req, res) => {
   if (room.deadline && Date.now() > room.deadline + 500) return res.status(409).json({ error: 'Temps écoulé.' });
   if (!Number.isInteger(choice) || choice < 0 || choice > 3) return res.status(400).json({ error: 'Réponse invalide.' });
   if (room.answers.has(req.session.user.id)) return res.status(409).json({ error: 'Réponse déjà enregistrée.' });
+  // Anti-doublon web + bot : même pseudo déjà répondu via Discord, première réponse compte.
+  if ([...room.answerNames.values()].includes(slugify(req.session.user.name))) return res.status(409).json({ error: 'Réponse déjà enregistrée (web ou Discord).' });
   room.answers.set(req.session.user.id, choice);
+  room.answerNames.set(req.session.user.id, slugify(req.session.user.name));
   res.json(stateFor(req));
 });
 
@@ -708,6 +761,7 @@ app.post('/api/poll/vote', auth, (req, res) => {
   if (amount !== null && (!Number.isFinite(amount) || Math.abs(amount) > 1000000)) return res.status(400).json({ error: 'Montant invalide.' });
   if (amount !== null) amount = Math.round(amount * 100) / 100;
   room.pollVotes.set(req.session.user.id, { choice, amount });
+  room.pollNames.set(req.session.user.id, slugify(req.session.user.name));
   const key = `${new Date().toISOString().slice(0, 10)}:${room.pollMode}`;
   store.polls[key] = pollCategories(room.pollMode).map((label, i) => ({ label, count: [...room.pollVotes.values()].filter(v => (typeof v === 'number' ? v : v.choice) === i).length }));
   saveStore();
@@ -733,6 +787,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
   } else if (action === 'startQuestion') {
     room.phase = 'question';
     room.answers.clear();
+    room.answerNames.clear();
     room.scored = false;
     room.deadline = Date.now() + 10000;
   } else if (action === 'reveal') {
@@ -742,6 +797,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     else room.questionIndex = 0;
     room.phase = 'idle';
     room.answers.clear();
+    room.answerNames.clear();
     room.deadline = null;
     room.scored = false;
   } else if (action === 'openPoll') {
@@ -752,6 +808,10 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     room.pollOpen = false;
   } else if (action === 'resetPoll') {
     room.pollVotes.clear();
+    room.pollNames.clear();
+  } else if (action === 'resetMonth') {
+    // Reset manuel de secours : archive le mois en cours puis tableau à zéro.
+    archiveAndResetMonth(parisDay(new Date()).slice(0, 7));
   } else if (action === 'resetScores') {
     const kind = userKind(req.session.user.id);
     for (const [id, u] of Object.entries(store.users)) {
@@ -788,6 +848,118 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     return res.status(400).json({ error: 'Action inconnue.' });
   }
   res.json(stateFor(req));
+});
+
+// --- Bot Python Discord --------------------------------------------------
+// Le bot ne sert qu'à récupérer les réponses dans Discord (boutons dans un
+// salon texte, confirmation éphémère). Même salle, même classement que le web.
+// Authentification : en-tête x-bot-key = variable BOT_API_KEY (Render des deux
+// côtés, jamais dans le dépôt). Sans clef configurée, tout est refusé.
+function botAuth(req, res, next) {
+  if (!BOT_API_KEY) return res.status(503).json({ error: 'BOT_API_KEY non configurée côté serveur.' });
+  const given = crypto.createHash('sha256').update(String(req.headers['x-bot-key'] || '')).digest();
+  const expected = crypto.createHash('sha256').update(BOT_API_KEY).digest();
+  if (!crypto.timingSafeEqual(given, expected)) return res.status(403).json({ error: 'Clef bot incorrecte.' });
+  next();
+}
+function botState() {
+  ensureMonthlyReset();
+  const room = getRoom(WEB_ROOM_ID);
+  if (room.phase === 'question' && room.deadline && Date.now() > room.deadline + 3000) scoreRoom(room);
+  const question = currentQuestion(room);
+  const answerCounts = [0, 0, 0, 0];
+  for (const choice of room.answers.values()) answerCounts[choice]++;
+  const votes = [...room.pollVotes.entries()].map(([userId, v]) => {
+    const vote = typeof v === 'number' ? { choice: v, amount: null } : v;
+    return { name: store.users[userId]?.name || 'Élève', choice: vote.choice, amount: vote.amount };
+  });
+  const withAmount = votes.filter(v => typeof v.amount === 'number' && v.amount !== 0);
+  const top = bucket => Object.entries(bucket || {})
+    .filter(([id, u]) => userKind(id, u) === 'web')
+    .map(([id, u]) => ({ id, name: u.name, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
+    .sort((a, b) => b.points - a.points || b.correct - a.correct)
+    .slice(0, 3);
+  return {
+    phase: room.phase,
+    theme: room.theme,
+    themeLabel: THEMES[room.theme]?.label || room.theme,
+    questionIndex: room.questionIndex,
+    questionTotal: filteredQuestions(room).length,
+    question: question ? {
+      text: question.q,
+      choices: question.choices,
+      levelLabel: LEVELS[questionLevel(question)].label,
+      points: LEVELS[questionLevel(question)].points,
+      ...(room.phase === 'revealed' ? { answer: question.answer, explain: question.explain } : {})
+    } : null,
+    deadline: room.deadline,
+    serverNow: Date.now(),
+    answeredCount: room.answers.size,
+    answerCounts: room.phase === 'revealed' ? answerCounts : null,
+    poll: {
+      mode: room.pollMode,
+      open: room.pollOpen,
+      categories: pollCategories(room.pollMode).map((label, i) => ({ label, count: votes.filter(v => v.choice === i).length })),
+      total: room.pollVotes.size,
+      // Tops du sondage : jamais de photo, par discrétion (règle de Louis).
+      topGains: withAmount.filter(v => v.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5),
+      topLosses: withAmount.filter(v => v.amount < 0).sort((a, b) => b.amount - a.amount).slice(0, 5)
+    },
+    podium: { today: top(store.daily?.[parisDay(new Date())]), month: top(store.monthly?.[parisDay(new Date()).slice(0, 7)]) },
+    leaderboard: leaderboard('web'),
+    champions: store.champions || {}
+  };
+}
+app.get('/api/bot/state', botAuth, (_req, res) => res.json(botState()));
+app.post('/api/bot/answer', botAuth, (req, res) => {
+  const room = getRoom(WEB_ROOM_ID);
+  const discordId = String(req.body?.discordId || '').trim();
+  const name = String(req.body?.name || '').trim().slice(0, 40) || 'Élève';
+  const choice = Number(req.body?.choice);
+  if (!/^\d{5,25}$/.test(discordId)) return res.status(400).json({ error: 'Identifiant Discord invalide.' });
+  if (room.phase !== 'question') return res.status(409).json({ error: 'La question n’est pas ouverte.' });
+  if (room.deadline && Date.now() > room.deadline + 500) return res.status(409).json({ error: 'Temps écoulé.' });
+  if (!Number.isInteger(choice) || choice < 0 || choice > 3) return res.status(400).json({ error: 'Réponse invalide.' });
+  const userId = `bot:${discordId}`;
+  // Première réponse compte : même compte, ou même pseudo déjà répondu sur le web.
+  if (room.answers.has(userId) || [...room.answerNames.values()].includes(slugify(name))) {
+    return res.status(409).json({ error: 'Réponse déjà enregistrée (web ou Discord).' });
+  }
+  if (!store.users[userId]) store.users[userId] = { name, points: 0, answered: 0, correct: 0, demo: false, kind: 'web', lastSeen: new Date().toISOString() };
+  store.users[userId].name = name;
+  store.users[userId].kind = 'web';
+  room.answers.set(userId, choice);
+  room.answerNames.set(userId, slugify(name));
+  saveStore();
+  res.json({ ok: true, answeredCount: room.answers.size });
+});
+app.post('/api/bot/poll/vote', botAuth, (req, res) => {
+  const room = getRoom(WEB_ROOM_ID);
+  const discordId = String(req.body?.discordId || '').trim();
+  const name = String(req.body?.name || '').trim().slice(0, 40) || 'Élève';
+  const choice = Number(req.body?.choice);
+  if (!/^\d{5,25}$/.test(discordId)) return res.status(400).json({ error: 'Identifiant Discord invalide.' });
+  if (!room.pollOpen) return res.status(409).json({ error: 'Le sondage n’est pas ouvert.' });
+  if (!Number.isInteger(choice) || choice < 0 || choice >= POLL_CATEGORY_COUNT) return res.status(400).json({ error: 'Choix invalide.' });
+  let amount = req.body?.amount === null || req.body?.amount === undefined || req.body?.amount === '' ? null : Number(req.body.amount);
+  if (amount !== null && (!Number.isFinite(amount) || Math.abs(amount) > 1000000)) return res.status(400).json({ error: 'Montant invalide.' });
+  if (amount !== null) amount = Math.round(amount * 100) / 100;
+  const userId = `bot:${discordId}`;
+  // Un vote par élève : un vote bot remplace un vote web du même pseudo, et inversement le dernier compte.
+  for (const [uid, slug] of room.pollNames.entries()) {
+    if (slug === slugify(name) && uid !== userId) { room.pollVotes.delete(uid); room.pollNames.delete(uid); }
+  }
+  if (!store.users[userId]) store.users[userId] = { name, points: 0, answered: 0, correct: 0, demo: false, kind: 'web', lastSeen: new Date().toISOString() };
+  store.users[userId].name = name;
+  store.users[userId].kind = 'web';
+  room.pollVotes.set(userId, { choice, amount });
+  room.pollNames.set(userId, slugify(name));
+  saveStore();
+  res.json({ ok: true, total: room.pollVotes.size });
+});
+app.post('/api/bot/reset-month', botAuth, (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(String(req.body?.month || '')) ? String(req.body.month) : parisDay(new Date()).slice(0, 7);
+  res.json({ ok: true, ...archiveAndResetMonth(month) });
 });
 
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
