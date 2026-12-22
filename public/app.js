@@ -1,9 +1,13 @@
 const params = new URLSearchParams(location.search);
 const inDiscord = params.has('frame_id') || location.hostname.endsWith('.discordsays.com');
+// Mode web autonome : /web (lien partagé aux élèves, salon de conférence Discord)
+const webMode = !inDiscord && (location.pathname.startsWith('/web') || params.get('web') === '1');
+if (webMode) document.body.classList.add('web-mode');
 const API_BASE = location.hostname.endsWith('.discordsays.com') ? '/.proxy' : '';
 const $ = selector => document.querySelector(selector);
 
-let token = sessionStorage.getItem('gmx-token') || '';
+const TOKEN_KEY = webMode ? 'gmx-web-token' : 'gmx-token';
+let token = sessionStorage.getItem(TOKEN_KEY) || '';
 let state = null;
 let pollTimer = null;
 let clockOffset = 0;
@@ -54,8 +58,21 @@ async function connectDiscord() {
     body: JSON.stringify({ code, roomId: sdk.instanceId, host: params.get('host') === '1' })
   });
   token = session.token;
-  sessionStorage.setItem('gmx-token', token);
+  sessionStorage.setItem(TOKEN_KEY, token);
   await sdk.commands.authenticate({ access_token: session.access_token });
+}
+
+async function connectWeb(name, host, hostCode) {
+  localStorage.setItem('gmx-web-name', name);
+  if (host) sessionStorage.setItem('gmx-web-host-code', hostCode || '');
+  else sessionStorage.removeItem('gmx-web-host-code');
+  const session = await api('/api/auth/web', {
+    method: 'POST',
+    body: JSON.stringify({ name, host, hostCode: host ? hostCode : undefined })
+  });
+  token = session.token;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  return session;
 }
 
 async function connectDemo(name, host) {
@@ -67,7 +84,7 @@ async function connectDemo(name, host) {
     body: JSON.stringify({ name, host, roomId })
   });
   token = session.token;
-  sessionStorage.setItem('gmx-token', token);
+  sessionStorage.setItem(TOKEN_KEY, token);
 }
 
 const DIFFICULTY_BUTTONS = [
@@ -108,8 +125,10 @@ function render() {
   $('#announcement').textContent = state.announcement ? `📌 ${state.announcement}` : '';
   if (document.activeElement !== $('#announcementInput')) $('#announcementInput').value = state.announcement || '';
 
-  $('#participantCount').textContent = `(${state.participants.length})`;
-  $('#participants').innerHTML = state.participants.length
+  $('#participantCount').textContent = `(${state.participantCount ?? state.participants.length})`;
+  $('#participants').innerHTML = (webMode && state.me.role !== 'host')
+    ? `<li>${state.participantCount ?? 0} participant(s) connecté(s) dans la salle ☕</li>`
+    : state.participants.length
     ? state.participants.map(p => `<li class="with-avatar">${avatarHtml(p, 28)} ${escapeHtml(p.name)} <span class="role">${p.role === 'host' ? '· animateur' : ''}</span></li>`).join('')
     : '<li>Personne pour le moment</li>';
 
@@ -262,9 +281,14 @@ async function reconnect() {
   reconnecting = true;
   try {
     token = '';
-    sessionStorage.removeItem('gmx-token');
+    sessionStorage.removeItem(TOKEN_KEY);
     if (inDiscord) {
       await connectDiscord();
+    } else if (webMode) {
+      const name = localStorage.getItem('gmx-web-name');
+      if (!name) return;
+      const code = sessionStorage.getItem('gmx-web-host-code');
+      await connectWeb(name, Boolean(code), code || '');
     } else {
       const name = sessionStorage.getItem('gmx-demo-name');
       if (!name) return;
@@ -273,7 +297,7 @@ async function reconnect() {
     state = await api('/api/state');
     render();
   } catch (error) {
-    $('#quizStatus').textContent = 'Reconnexion en cours… si ça dure, ferme puis relance l’activité.';
+    $('#quizStatus').textContent = webMode ? 'Reconnexion en cours… ton pseudo et ton score sont conservés.' : 'Reconnexion en cours… si ça dure, ferme puis relance l’activité.';
   } finally {
     reconnecting = false;
   }
@@ -323,6 +347,39 @@ function bindHostControls() {
     hostAction('resetScores');
   };
   $('#refreshCalendar').onclick = () => hostAction('refreshCalendar');
+  if (webMode) {
+    $('#backupScores').hidden = false;
+    $('#importLabel').hidden = false;
+    $('#changePseudo').hidden = false;
+    $('#changePseudo').onclick = () => {
+      localStorage.removeItem('gmx-web-name');
+      sessionStorage.removeItem('gmx-web-host-code');
+      sessionStorage.removeItem(TOKEN_KEY);
+      location.reload();
+    };
+    $('#backupScores').onclick = async () => {
+      try {
+        const data = await api('/api/host/backup');
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `good-morning-xeilos-scores-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } catch (error) { $('#quizStatus').textContent = error.message; }
+    };
+    $('#importScores').onchange = async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const result = await api('/api/host/import', { method: 'POST', body: JSON.stringify(data) });
+        $('#quizStatus').textContent = `Sauvegarde réimportée (${result.imported} élève(s) restauré(s)).`;
+        await refresh();
+      } catch (error) { $('#quizStatus').textContent = error.message; }
+      event.target.value = '';
+    };
+  }
 }
 
 async function boot() {
@@ -336,10 +393,29 @@ async function boot() {
     if (inDiscord) {
       await connectDiscord();
     } else if (token) {
-      try { await refresh(); } catch { token = ''; sessionStorage.removeItem('gmx-token'); }
+      try { await refresh(); } catch { token = ''; sessionStorage.removeItem(TOKEN_KEY); }
+    }
+    if (webMode && !token) {
+      // Pseudo déjà mémorisé sur ce téléphone : on entre directement.
+      const savedName = localStorage.getItem('gmx-web-name');
+      const savedCode = sessionStorage.getItem('gmx-web-host-code');
+      if (savedName) {
+        try { await connectWeb(savedName, Boolean(savedCode), savedCode || ''); }
+        catch { sessionStorage.removeItem('gmx-web-host-code'); await connectWeb(savedName, false, ''); }
+      }
     }
     if (!inDiscord && !token) {
       const config = await api('/api/config');
+      if (webMode) {
+        $('#loginText').textContent = 'Bienvenue dans la matinale ! Tape ton pseudo Discord, exactement comme sur le serveur, pour apparaître au classement.';
+        document.querySelector('label[for="demoName"]').textContent = 'Ton pseudo Discord';
+        $('#demoName').placeholder = 'Ex. karim_trading';
+        $('#demoName').value = localStorage.getItem('gmx-web-name') || '';
+        $('#loginSubmit').textContent = 'Entrer dans la salle ☕';
+        $('#demoForm small').textContent = 'Aucun compte, aucun mot de passe : ton pseudo est mémorisé sur ton téléphone pour les prochaines matinées.';
+        $('#demoForm').hidden = false;
+        return;
+      }
       $('#loginText').textContent = config.demoAllowed
         ? 'Tu es hors Discord : mode démo pour tester l’animateur et les élèves dans plusieurs onglets.'
         : 'Ouvre cette application depuis Discord.';
@@ -357,10 +433,14 @@ async function boot() {
   }
 }
 
+$('#demoHost').addEventListener('change', event => {
+  $('#hostCodeLabel').hidden = !(webMode && event.target.checked);
+});
 $('#demoForm').addEventListener('submit', async event => {
   event.preventDefault();
   try {
-    await connectDemo($('#demoName').value, $('#demoHost').checked);
+    if (webMode) await connectWeb($('#demoName').value, $('#demoHost').checked, $('#hostCode').value);
+    else await connectDemo($('#demoName').value, $('#demoHost').checked);
     await refresh();
     clearInterval(pollTimer);
     pollTimer = setInterval(refresh, 1000);

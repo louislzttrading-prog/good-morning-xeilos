@@ -15,7 +15,10 @@
       <label for="demoName">Pseudo de test</label>
       <input id="demoName" maxlength="40" placeholder="Ex. Louis, Camille, Karim…" autocomplete="off">
       <label class="check"><input id="demoHost" type="checkbox"> Je suis l’animateur</label>
-      <button type="submit">Entrer en mode démo</button>
+      <label id="hostCodeLabel" hidden>Code animateur
+        <input id="hostCode" type="password" autocomplete="current-password" placeholder="Code animateur">
+      </label>
+      <button type="submit" id="loginSubmit">Entrer en mode démo</button>
       <small>Mode navigateur classique : ouvre cette page dans plusieurs onglets avec des pseudos différents pour simuler les élèves.</small>
     </form>
     <p id="loginError" class="error" role="alert"></p>
@@ -29,6 +32,7 @@
       </div>
       <div class="live-pill"><span></span> EN DIRECT · <strong id="clock">08:00</strong></div>
       <div id="meBadge" class="me-badge"></div>
+      <button id="changePseudo" class="ghost" hidden>Changer de pseudo</button>
     </header>
 
     <section class="layout">
@@ -117,6 +121,10 @@
             <button id="resetPoll" class="ghost">Réinitialiser les votes du sondage</button>
           </div>
           <hr>
+          <button id="backupScores" class="ghost" hidden>⬇ Télécharger la sauvegarde des scores</button>
+          <label id="importLabel" hidden>Réimporter une sauvegarde des scores
+            <input id="importScores" type="file" accept="application/json">
+          </label>
           <button id="resetScores" class="danger ghost">Remettre les scores à zéro</button>
         </section>
 

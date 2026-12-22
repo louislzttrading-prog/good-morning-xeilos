@@ -173,3 +173,22 @@ footer { color: var(--muted); text-align: center; padding: 1rem; font-size: .88r
 .podium-row.rank-1 .avatar { border-color: #f59e0b; }
 
 [hidden] { display: none !important; }
+
+
+/* Mode web autonome : mobile d'abord, gros boutons, quiz en premier */
+body.web-mode .layout { grid-template-columns: 1fr; }
+body.web-mode .stage { order: -1; min-height: auto; }
+body.web-mode .side { order: 2; }
+body.web-mode aside.camera-card { order: 3; }
+body.web-mode .choice { min-height: 76px; font-size: 1.12rem; padding: 1rem; }
+body.web-mode .choices { grid-template-columns: 1fr; }
+body.web-mode .question { font-size: clamp(1.3rem, 5.5vw, 2rem); margin: 1.2rem 0 1rem; }
+body.web-mode .poll-choice { min-height: 72px; font-size: 1.05rem; }
+body.web-mode .timer { position: sticky; top: .5rem; z-index: 5; }
+body.web-mode .topbar { flex-wrap: wrap; }
+body.web-mode .host-card { display: none; }
+@media (min-width: 900px) {
+  body.web-mode .layout { grid-template-columns: minmax(0, 1fr) 360px; }
+  body.web-mode aside.camera-card { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  body.web-mode .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
