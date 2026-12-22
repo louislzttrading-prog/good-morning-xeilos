@@ -179,7 +179,7 @@ function render() {
       ? 'On est ensemble, dans le gain comme dans la perte. Ce bilan n’a rien d’officiel : c’est juste pour comparer nos semaines, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle semaine. Le montant est optionnel : partage-le seulement si tu veux.'
       : 'On est ensemble, dans le gain comme dans la perte. Ce sondage n’a rien d’officiel : c’est juste pour comparer nos journées, voir si on est beaucoup à avoir gagné ou perdu, et se rassurer tous ensemble avant de démarrer une nouvelle journée, en fonction de nos résultats de la veille. Le montant est optionnel : partage-le seulement si tu veux.';
     const total = Math.max(state.poll.total, 1);
-    const validated = state.poll.myVote !== null && !window.__pollEditing;
+    const validated = (state.poll.myVote !== null || state.poll.showResults) && !window.__pollEditing;
     $('#pollForm').hidden = validated;
     $('#pollResults').hidden = !validated;
     if (!validated) {
@@ -213,8 +213,8 @@ function render() {
           <div><h3>🏆 Les 5 plus gros gains</h3>${list(state.poll.topGains || [])}</div>
           <div><h3>💪 Les 5 plus grosses pertes</h3>${list(state.poll.topLosses || [])}<p class="calendar-note">De la plus petite à la plus grosse : si ta ${state.poll.mode === 'week' ? 'semaine' : 'journée'} a piqué, regarde, tu n’es pas seul.</p></div>
         </div>
-        <button id="pollEdit" class="ghost">Modifier mon vote</button>`;
-      $('#pollEdit').onclick = () => { window.__pollEditing = true; window.__pollChoice = state.poll.myVote.choice; render(); if (state.poll.myVote.amount !== null) $('#pollAmount').value = state.poll.myVote.amount; };
+        ${state.poll.myVote ? '<button id="pollEdit" class="ghost">Modifier mon vote</button>' : ''}`;
+      const pollEditBtn = $('#pollEdit'); if (pollEditBtn) pollEditBtn.onclick = () => { window.__pollEditing = true; window.__pollChoice = state.poll.myVote.choice; render(); if (state.poll.myVote.amount !== null) $('#pollAmount').value = state.poll.myVote.amount; };
     }
     $('#pollStatus').textContent = state.poll.open
       ? `${state.poll.total} vote(s) reçu(s).`
@@ -332,6 +332,7 @@ function bindHostControls() {
   $('#endQuiz').onclick = () => hostAction('endQuiz');
   $('#openYesterday').onclick = () => hostAction('openPoll', { mode: 'yesterday' });
   $('#openWeek').onclick = () => hostAction('openPoll', { mode: 'week' });
+  $('#showPollResults').onclick = () => hostAction('showPollResults');
   $('#closePoll').onclick = () => hostAction('closePoll');
   $('#resetPoll').onclick = () => hostAction('resetPoll');
   let resetArmed = false;
