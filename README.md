@@ -169,3 +169,25 @@ Après une mise à jour du SDK, régénère le fichier bundlé avec `npm run bui
 - Les réponses sont verrouillées dès le clic, le chrono est contrôlé côté serveur.
 - Les scores démo et Discord cohabitent dans le même fichier : pense à remettre les scores à zéro depuis le panneau animateur avant le premier vrai lancement.
 - Aucune donnée personnelle n’est demandée aux élèves : nom Discord, avatar, réponses au quiz et vote du sondage, rien d’autre.
+
+
+---
+
+## Mode web autonome `/web` (salons de conférence Discord)
+
+Les Activités Discord ne fonctionnent pas dans les salons de conférence.
+Le mode web garde le même visuel et les mêmes fonctions, sans Discord :
+
+- Élèves : ouvrir `https://good-morning-xeilos.onrender.com/web`, taper leur
+  pseudo Discord une fois (mémorisé sur le téléphone), aucun compte.
+- Animateur : même page, cocher « Je suis l'animateur » et saisir le code
+  animateur. Le code vit uniquement dans la variable d'environnement
+  `WEB_HOST_CODE` sur Render, jamais dans le dépôt.
+- Salle et scores web séparés de ceux de l'Activité Discord.
+- Présence : l'animateur voit la liste des pseudos connectés, les élèves le nombre.
+- Sauvegarde des scores : boutons animateur « Télécharger la sauvegarde » /
+  « Réimporter » (le disque Render gratuit est éphémère : exporter après
+  chaque matinale, réimporter après un redéploiement si besoin).
+
+Test local : `WEB_HOST_CODE=code-de-test npm start`, puis
+<http://localhost:3000/web> dans deux onglets (animateur + élève).

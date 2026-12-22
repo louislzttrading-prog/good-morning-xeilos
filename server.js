@@ -1,6 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,8 +12,13 @@ const CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET || '';
 const HOST_IDS = new Set((process.env.HOST_DISCORD_IDS || '').split(',').map(s => s.trim()).filter(Boolean));
 const ALLOW_DEMO = String(process.env.ALLOW_DEMO || 'true').toLowerCase() !== 'false';
+// Mode web autonome (salons de conférence Discord : pas d'Activités possibles).
+// Code animateur uniquement via variable d'environnement, jamais dans le dépôt.
+const WEB_HOST_CODE = process.env.WEB_HOST_CODE || '';
+const WEB_ROOM_ID = 'web';
 const SCORES_FILE = path.join(__dirname, 'data', 'scores.json');
 
+app.use('/api/host/import', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '64kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
@@ -351,6 +357,16 @@ try {
 } catch { /* premier lancement */ }
 
 let saveTimer;
+// Écriture immédiate à l'arrêt (redémarrage Render) pour ne pas perdre les scores.
+function flushStoreSync() {
+  try {
+    fsSync.mkdirSync(path.dirname(SCORES_FILE), { recursive: true });
+    fsSync.writeFileSync(`${SCORES_FILE}.tmp`, JSON.stringify(store, null, 2));
+    fsSync.renameSync(`${SCORES_FILE}.tmp`, SCORES_FILE);
+  } catch (e) { console.error('Sauvegarde des scores impossible', e.message); }
+}
+process.on('SIGTERM', () => { flushStoreSync(); process.exit(0); });
+process.on('SIGINT', () => { flushStoreSync(); process.exit(0); });
 function saveStore() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -390,7 +406,15 @@ function publicUser(user) {
   return { id: user.id, name: user.name, avatar: user.avatar || null };
 }
 
-function createSession(user, roomId, wantsHost) {
+function userKind(id, entry) {
+  if (entry?.kind) return entry.kind;
+  const s = String(id);
+  if (s.startsWith('web:')) return 'web';
+  if (s.startsWith('demo:') || entry?.demo) return 'demo';
+  return 'discord';
+}
+
+function createSession(user, roomId, wantsHost, forceRole = null) {
   const room = getRoom(roomId);
   let role = 'student';
   const isDemo = String(user.id).startsWith('demo:');
@@ -399,11 +423,14 @@ function createSession(user, roomId, wantsHost) {
   // Louis est le seul animateur côté Discord : les élèves ne voient aucun bouton de gestion.
   if (/^louis\b/i.test(user.name || '')) role = 'host';
   else if (!isDemo) role = 'student';
+  // Mode web : le rôle est décidé uniquement par le code animateur, jamais par le pseudo.
+  if (forceRole) role = forceRole;
   if (role === 'host') room.hostId = user.id;
 
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, { user, roomId: room.id, role, lastSeen: Date.now() });
-  if (!store.users[user.id]) store.users[user.id] = { name: user.name, points: 0, answered: 0, correct: 0, demo: String(user.id).startsWith('demo:'), lastSeen: new Date().toISOString() };
+  sessions.set(token, { user, roomId: room.id, role, mode: room.id === WEB_ROOM_ID ? 'web' : 'discord', lastSeen: Date.now() });
+  if (!store.users[user.id]) store.users[user.id] = { name: user.name, points: 0, answered: 0, correct: 0, demo: String(user.id).startsWith('demo:'), kind: userKind(user.id), lastSeen: new Date().toISOString() };
+  store.users[user.id].kind = userKind(user.id, store.users[user.id]);
   store.users[user.id].name = user.name;
   if (user.avatar) store.users[user.id].avatar = user.avatar;
   store.users[user.id].lastSeen = new Date().toISOString();
@@ -425,9 +452,9 @@ function hostOnly(req, res, next) {
   next();
 }
 
-function leaderboard(demo) {
+function leaderboard(kind) {
   return Object.entries(store.users)
-    .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === Boolean(demo))
+    .filter(([id, u]) => userKind(id, u) === kind)
     .map(([id, u]) => ({ id, name: u.name, avatar: u.avatar || null, points: u.points || 0, answered: u.answered || 0, correct: u.correct || 0 }))
     .sort((a, b) => b.points - a.points || b.correct - a.correct || a.name.localeCompare(b.name))
     .slice(0, 20);
@@ -439,7 +466,7 @@ function scoreRoom(room) {
     const points = LEVELS[questionLevel(question)].points;
     for (const [userId, choice] of room.answers.entries()) {
       const known = [...sessions.values()].find(s2 => s2.user.id === userId);
-      const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:') };
+      const entry = store.users[userId] || { name: known?.user.name || userId, points: 0, answered: 0, correct: 0, demo: String(userId).startsWith('demo:'), kind: userKind(userId) };
       entry.answered = (entry.answered || 0) + 1;
       if (choice === question.answer) {
         entry.correct = (entry.correct || 0) + 1;
@@ -451,7 +478,7 @@ function scoreRoom(room) {
       const monthKey = dayKey.slice(0, 7);
       for (const [bucket, key] of [[store.daily, dayKey], [store.monthly, monthKey]]) {
         bucket[key] = bucket[key] || {};
-        const rec = bucket[key][userId] || { name: entry.name, points: 0, correct: 0, answered: 0, demo: entry.demo };
+        const rec = bucket[key][userId] || { name: entry.name, points: 0, correct: 0, answered: 0, demo: entry.demo, kind: userKind(userId, entry) };
         rec.name = entry.name;
         if (entry.avatar) rec.avatar = entry.avatar;
         rec.answered += 1;
@@ -476,7 +503,8 @@ function stateFor(req) {
   const votes = [...room.pollVotes.entries()].map(([userId, v]) => {
     const vote = typeof v === 'number' ? { choice: v, amount: null } : v;
     const known = [...sessions.values()].find(s2 => s2.user.id === userId);
-    return { name: store.users[userId]?.name || known?.user.name || 'Élève', avatar: store.users[userId]?.avatar || known?.user.avatar || null, choice: vote.choice, amount: vote.amount };
+    // Tops du sondage : jamais de photo, par discrétion (règle de Louis).
+    return { name: store.users[userId]?.name || known?.user.name || 'Élève', choice: vote.choice, amount: vote.amount };
   });
   const pollCounts = pollCategories(room.pollMode).map((label, i) => ({
     label,
@@ -522,22 +550,24 @@ function stateFor(req) {
       topGains,
       topLosses
     },
-    participants: uniqueParticipants,
+    participantCount: uniqueParticipants.length,
+    // Mode web : l'animateur voit la liste des pseudos présents, les élèves seulement le nombre.
+    participants: (req.session.mode === 'web' && req.session.role !== 'host') ? [] : uniqueParticipants,
     podium: (() => {
-      const demo = String(req.session.user.id).startsWith('demo:');
+      const kind = userKind(req.session.user.id);
       const top = bucket => Object.entries(bucket || {})
-        .filter(([id, u]) => Boolean(u.demo ?? String(id).startsWith('demo:')) === demo)
+        .filter(([id, u]) => userKind(id, u) === kind)
         .map(([id, u]) => ({ id, name: u.name, avatar: u.avatar || store.users[id]?.avatar || null, points: u.points || 0, correct: u.correct || 0, answered: u.answered || 0 }))
         .sort((a, b) => b.points - a.points || b.correct - a.correct)
         .slice(0, 3);
       return { today: top(store.daily?.[parisDay(new Date())]), month: top(store.monthly?.[parisDay(new Date()).slice(0, 7)]) };
     })(),
-    leaderboard: leaderboard(String(req.session.user.id).startsWith('demo:')), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
+    leaderboard: leaderboard(userKind(req.session.user.id)), calendar: { events: calendarCache.events, error: calendarCache.error, updatedAt: calendarCache.fetchedAt || null }
   };
 }
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'good-morning-xeilos-discord-activity' }));
-app.get('/api/config', (_req, res) => res.json({ clientId: CLIENT_ID, demoAllowed: ALLOW_DEMO }));
+app.get('/api/config', (_req, res) => res.json({ clientId: CLIENT_ID, demoAllowed: ALLOW_DEMO, webEnabled: true, webHostConfigured: Boolean(WEB_HOST_CODE) }));
 
 app.post('/api/auth/demo', (req, res) => {
   if (!ALLOW_DEMO) return res.status(403).json({ error: 'Mode démo désactivé.' });
@@ -545,6 +575,73 @@ app.post('/api/auth/demo', (req, res) => {
   if (!name) return res.status(400).json({ error: 'Choisis un pseudo de démo.' });
   const id = `demo:${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')}`;
   res.json(createSession({ id, name }, req.body?.roomId || 'demo', Boolean(req.body?.host)));
+});
+
+// --- Mode web autonome -------------------------------------------------
+// Élève : pseudo Discord tapé une fois, aucun compte. Animateur : même pseudo
+// + code animateur (variable d'environnement WEB_HOST_CODE sur Render).
+const webHostAttempts = new Map(); // ip -> { count, until }
+function hostCodeOk(code) {
+  if (!WEB_HOST_CODE || !code) return false;
+  const a = crypto.createHash('sha256').update(String(code)).digest();
+  const b = crypto.createHash('sha256').update(WEB_HOST_CODE).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+app.post('/api/auth/web', (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 40);
+  if (!name) return res.status(400).json({ error: 'Tape ton pseudo Discord pour entrer.' });
+  const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!slug) return res.status(400).json({ error: 'Pseudo illisible, réessaie avec des lettres ou des chiffres.' });
+  const wantsHost = Boolean(req.body?.host);
+  let role = 'student';
+  if (wantsHost) {
+    if (!WEB_HOST_CODE) return res.status(503).json({ error: 'Code animateur non configuré côté serveur (variable WEB_HOST_CODE sur Render).' });
+    const ip = req.ip || 'unknown';
+    const att = webHostAttempts.get(ip);
+    if (att && att.until > Date.now() && att.count >= 10) return res.status(429).json({ error: 'Trop d’essais de code animateur, réessaie dans quelques minutes.' });
+    if (!hostCodeOk(req.body?.hostCode)) {
+      webHostAttempts.set(ip, { count: (att && att.until > Date.now() ? att.count : 0) + 1, until: Date.now() + 10 * 60 * 1000 });
+      return res.status(403).json({ error: 'Code animateur incorrect.' });
+    }
+    webHostAttempts.delete(ip);
+    role = 'host';
+  }
+  res.json(createSession({ id: `web:${slug}`, name }, WEB_ROOM_ID, wantsHost, role));
+});
+
+// Sauvegarde des scores (disque Render gratuit éphémère) : l'animateur peut
+// télécharger un export JSON de son mode et le réimporter après un redéploiement.
+app.get('/api/host/backup', auth, hostOnly, (req, res) => {
+  const kind = userKind(req.session.user.id);
+  const pick = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, bucket]) => [k, Object.fromEntries(Object.entries(bucket || {}).filter(([id, u]) => userKind(id, u) === kind))]).filter(([, b]) => Object.keys(b).length));
+  res.json({
+    exportedAt: new Date().toISOString(), kind,
+    users: Object.fromEntries(Object.entries(store.users).filter(([id, u]) => userKind(id, u) === kind)),
+    daily: pick(store.daily), monthly: pick(store.monthly)
+  });
+});
+app.post('/api/host/import', auth, hostOnly, (req, res) => {
+  const kind = userKind(req.session.user.id);
+  const data = req.body || {};
+  if (data.kind !== kind) return res.status(400).json({ error: 'Cette sauvegarde ne correspond pas à ce mode.' });
+  let count = 0;
+  for (const [id, u] of Object.entries(data.users || {})) {
+    if (userKind(id, u) !== kind) continue;
+    const cur = store.users[id];
+    if (!cur || (u.points || 0) > (cur.points || 0)) { store.users[id] = { ...u, kind }; count++; }
+  }
+  for (const name of ['daily', 'monthly']) {
+    for (const [key, bucket] of Object.entries(data[name] || {})) {
+      store[name][key] = store[name][key] || {};
+      for (const [id, u] of Object.entries(bucket || {})) {
+        if (userKind(id, u) !== kind) continue;
+        const cur = store[name][key][id];
+        if (!cur || (u.points || 0) > (cur.points || 0)) store[name][key][id] = { ...u, kind };
+      }
+    }
+  }
+  saveStore();
+  res.json({ ok: true, imported: count });
 });
 
 app.post('/api/auth/discord', async (req, res) => {
@@ -656,14 +753,14 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
   } else if (action === 'resetPoll') {
     room.pollVotes.clear();
   } else if (action === 'resetScores') {
-    const demo = String(req.session.user.id).startsWith('demo:');
+    const kind = userKind(req.session.user.id);
     for (const [id, u] of Object.entries(store.users)) {
-      if (Boolean(u.demo ?? String(id).startsWith('demo:')) === demo) delete store.users[id];
+      if (userKind(id, u) === kind) delete store.users[id];
     }
     for (const bucket of [store.daily, store.monthly]) {
       for (const key of Object.keys(bucket || {})) {
         for (const [id, u] of Object.entries(bucket[key])) {
-          if (Boolean(u.demo ?? String(id).startsWith('demo:')) === demo) delete bucket[key][id];
+          if (userKind(id, u) === kind) delete bucket[key][id];
         }
       }
     }
