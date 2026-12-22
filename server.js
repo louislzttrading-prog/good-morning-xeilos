@@ -400,6 +400,7 @@ function getRoom(roomId) {
       scored: false,
       pollMode: new Date().getDay() === 5 ? 'week' : 'yesterday',
       pollOpen: false,
+      pollShowResults: false,
       pollVotes: new Map(),
       pollNames: new Map(),
       hostId: null
@@ -593,6 +594,7 @@ function stateFor(req) {
     poll: {
       mode: room.pollMode,
       open: room.pollOpen,
+      showResults: !!room.pollShowResults,
       categories: pollCounts,
       total: room.pollVotes.size,
       myVote: room.pollVotes.has(req.session.user.id) ? (typeof room.pollVotes.get(req.session.user.id) === 'number' ? { choice: room.pollVotes.get(req.session.user.id), amount: null } : room.pollVotes.get(req.session.user.id)) : null,
@@ -803,9 +805,14 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
   } else if (action === 'openPoll') {
     room.pollMode = req.body?.mode === 'week' ? 'week' : 'yesterday';
     room.pollOpen = true;
+    room.pollShowResults = false;
+    room.phase = 'poll';
+  } else if (action === 'showPollResults') {
+    room.pollShowResults = true;
     room.phase = 'poll';
   } else if (action === 'closePoll') {
     room.pollOpen = false;
+    room.pollShowResults = true;
   } else if (action === 'resetPoll') {
     room.pollVotes.clear();
     room.pollNames.clear();
@@ -899,6 +906,7 @@ function botState() {
     poll: {
       mode: room.pollMode,
       open: room.pollOpen,
+      showResults: !!room.pollShowResults,
       categories: pollCategories(room.pollMode).map((label, i) => ({ label, count: votes.filter(v => v.choice === i).length })),
       total: room.pollVotes.size,
       // Tops du sondage : jamais de photo, par discrétion (règle de Louis).
