@@ -789,7 +789,7 @@ app.post('/api/host/action', auth, hostOnly, (req, res) => {
     room.answers.clear();
     room.answerNames.clear();
     room.scored = false;
-    room.deadline = Date.now() + 10000;
+    room.deadline = Date.now() + 20000;
   } else if (action === 'reveal') {
     scoreRoom(room);
   } else if (action === 'nextQuestion') {
